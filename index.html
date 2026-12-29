@@ -217,7 +217,7 @@
     <div class="hero">
       <p class="eyebrow">Configurações</p>
       <h1>Configurações</h1>
-      <p class="hero-sub">Barbeiros, preços, horários e o WhatsApp da barbearia. Tudo é salvo neste navegador.</p>
+      <p class="hero-sub">Barbeiros, preços, horários e o WhatsApp da barbearia. Os dados ficam salvos no navegador, em um banco local com cópia de segurança.</p>
     </div>
 
     <form id="settings-form" class="form" novalidate>
@@ -275,16 +275,19 @@
 
     <div class="card danger-zone">
       <h2>Dados</h2>
-      <p class="muted">Os agendamentos ficam salvos no navegador (localStorage). Exporte uma cópia de segurança ou apague tudo para recomeçar.</p>
+      <p class="muted">Os agendamentos ficam salvos no navegador, em um banco local, com uma cópia de segurança. Exporte uma cópia, importe uma cópia de segurança ou apague tudo para recomeçar.</p>
+      <p id="data-storage-status" class="muted" role="status">Banco local: verificando…</p>
       <div class="actions">
-        <button type="button" id="data-export" class="btn ghost">Exportar dados (JSON)</button>
+        <button type="button" id="data-export" class="btn ghost">Exportar dados</button>
+        <label class="btn ghost">Importar cópia de segurança<input type="file" id="data-import" accept="application/json,.json" hidden></label>
         <button type="button" id="data-reset" class="btn danger">Apagar todos os dados</button>
       </div>
+      <p id="data-import-msg" class="muted" role="status" hidden></p>
     </div>
   </section>
 </main>
 
-<footer class="wrap footer muted">Casa Nostra Barbearia — sistema de agendamento (MVP: agendamento + painel). Dados salvos localmente no navegador.</footer>
+<footer class="wrap footer muted">Casa Nostra Barbearia — sistema de agendamento (MVP: agendamento + painel). Dados salvos no navegador (banco local com cópia de segurança).</footer>
 
 <script src="app.js"></script>
 </body>

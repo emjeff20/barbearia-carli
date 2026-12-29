@@ -1,6 +1,6 @@
 # Casa Nostra Barbearia — Sistema de agendamento
 
-Sistema web da **Casa Nostra Barbearia**: agendamento online para o cliente e painel de gestão para a barbearia. Site estático, sem servidor e sem banco de dados — os dados ficam salvos no navegador (localStorage).
+Sistema web da **Casa Nostra Barbearia**: agendamento online para o cliente e painel de gestão para a barbearia. Site estático, sem servidor — o banco de dados fica no navegador (IndexedDB), com o localStorage como espelho e cópia de segurança, para não perder os dados.
 
 Inspirado no site de referência enviado pelo Jefferson: https://starlit-choux-f4bd3a.netlify.app (originalmente "Barbearia Carli | Agende seu horário").
 
@@ -26,7 +26,16 @@ Inspirado no site de referência enviado pelo Jefferson: https://starlit-choux-f
 - Serviços e preços: nome, preço e duração de cada serviço.
 - Horário de funcionamento: abertura, fechamento e duração do intervalo.
 - Dias fechados da semana e datas fechadas específicas.
-- Exportar os dados em JSON e apagar todos os dados.
+- Exportar os dados em JSON, importar um backup e apagar todos os dados.
+
+## Banco de dados local (IndexedDB)
+
+Não há servidor: os dados (agendamentos, barbeiros e fotos, serviços, preços, horários e WhatsApp) ficam guardados no navegador, no banco **IndexedDB** (`casa-nostra-barbearia`, store `kv`, chave `state`).
+
+- **Toda gravação é dupla**: escreve no IndexedDB e mantém o localStorage atualizado como espelho (`barbearia-carli-v1`), além de uma cópia de segurança (`barbearia-carli-v1-backup`).
+- **Migração automática**: na primeira abertura com o banco, os dados antigos do localStorage são copiados para o IndexedDB sem apagar nada; se o dado principal estiver corrompido, o app restaura da cópia de segurança.
+- **Importar backup**: em Configurações → Dados, **Importar backup** lê um arquivo JSON exportado antes e restaura tudo (com confirmação). **Apagar todos os dados** limpa o IndexedDB, o localStorage e a cópia.
+- Se o navegador não tiver IndexedDB, o app funciona só com o localStorage, como antes — nada se perde.
 
 ## Como rodar localmente
 

@@ -38,6 +38,9 @@
 
 html { scroll-behavior: smooth; }
 
+/* Nada pode estourar a largura da tela no celular: sem rolagem lateral. */
+html { overflow-x: clip; }
+
 body {
   margin: 0;
   background:
@@ -59,15 +62,9 @@ h2 { font-size: 19px; margin: 0 0 4px; }
 
 /* ---------- topbar ---------- */
 .topbar {
-  background-color: #0c0a09;
-  background-image:
-    linear-gradient(rgba(12, 10, 9, 0.93), rgba(12, 10, 9, 0.93)),
-    var(--hero-bg);
-  background-size: cover;
-  background-position: center 18%;
-  background-repeat: no-repeat;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  /* Fundo sólido: com o fundo anterior (foto com véu de 93%) o conteúdo que
+     rolava por baixo aparecia através da barra e parecia cortado. */
+  background: #0c0a09;
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
@@ -212,7 +209,7 @@ h2 { font-size: 19px; margin: 0 0 4px; }
   align-items: start;
 }
 .booking-main { min-width: 0; }
-#booking-form { display: grid; gap: 16px; }
+#booking-form { display: grid; gap: 16px; min-width: 0; }
 
 .step-card {
   background: linear-gradient(180deg, var(--surface-2), var(--surface));
@@ -220,8 +217,10 @@ h2 { font-size: 19px; margin: 0 0 4px; }
   border-radius: var(--radius-lg);
   padding: 22px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
 .step-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 18px; }
+.step-head > div { min-width: 0; }
 .step-num {
   flex: 0 0 36px;
   width: 36px; height: 36px;
@@ -591,11 +590,19 @@ details.card summary:hover { color: var(--gold-2); }
 .danger-zone { border-color: #6b2b2d; }
 .footer { padding: 28px 20px 36px; text-align: center; }
 
+/* Nada some atrás da barra fixa ao rolar para um bloco (ex.: ao tocar em
+   "Agendar este" ou ao reservar um horário). */
+.step-card, .card, #booking-summary, #booking-success, .hero { scroll-margin-top: 96px; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
-  .booking-layout { grid-template-columns: 1fr; }
+  /* No celular/tablet a barra rola junto com a página: ela nunca cobre o
+     conteúdo (o resumo ficava com a primeira linha escondida atrás das abas).
+     A ordem dos elementos não muda: o resumo continua no topo (order: -1). */
+  .topbar { position: static; }
+  .booking-layout { grid-template-columns: minmax(0, 1fr); }
   .summary-card { position: static; order: -1; }
-  .price-grid { grid-template-columns: 1fr; }
+  .price-grid { grid-template-columns: minmax(0, 1fr); }
   .stats { grid-template-columns: 1fr 1fr; }
   .stat--total { grid-column: 1 / -1; }
 }

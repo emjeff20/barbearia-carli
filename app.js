@@ -1,9 +1,15 @@
 /* Casa Nostra Barbearia — agendamento + painel (MVP)
-   Persistência: localStorage, chave "barbearia-carli-v1".
-   Site estático: sem servidor, sem banco. */
+   Persistência: banco local IndexedDB ("casa-nostra-barbearia", store "kv"),
+   com o localStorage como espelho ("barbearia-carli-v1") e cópia de segurança
+   ("barbearia-carli-v1-backup"). Site estático: sem servidor, sem API. */
 "use strict";
 
 const STORAGE_KEY = "barbearia-carli-v1";
+const BACKUP_KEY = "barbearia-carli-v1-backup";
+const DB_NAME = "casa-nostra-barbearia";
+const DB_VERSION = 1;
+const DB_STORE = "kv";
+const DB_STATE_KEY = "state";
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 function uid() {
@@ -86,27 +92,170 @@ function seedBookings(state) {
   });
 }
 
-function loadState() {
+function isValidState(s) {
+  return !!s && typeof s === "object" &&
+    !!s.settings && typeof s.settings === "object" &&
+    Array.isArray(s.settings.barbers) && Array.isArray(s.settings.services) &&
+    Array.isArray(s.bookings);
+}
+/* Completa campos que faltam com os padrões, sem apagar nada que já existe.
+   Protege contra estados antigos ou parcialmente corrompidos. */
+function normalizeState(s) {
+  const d = defaultState();
+  const settings = Object.assign({}, d.settings, s.settings || {});
+  if (!Array.isArray(settings.barbers)) settings.barbers = d.settings.barbers;
+  if (!Array.isArray(settings.services)) settings.services = d.settings.services;
+  if (!Array.isArray(settings.closedWeekdays)) settings.closedWeekdays = d.settings.closedWeekdays;
+  if (!Array.isArray(settings.closedDates)) settings.closedDates = [];
+  return { settings: settings, bookings: Array.isArray(s.bookings) ? s.bookings : [] };
+}
+function parseStored(raw) {
+  if (raw == null || raw === "") return { status: "empty", state: null };
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const state = defaultState();
-      seedBookings(state);
-      saveState(state);
-      return state;
-    }
-    const state = JSON.parse(raw);
-    if (!state.settings || !Array.isArray(state.bookings)) return defaultState();
-    return state;
+    const s = JSON.parse(raw);
+    return isValidState(s) ? { status: "ok", state: s } : { status: "corrupt", state: null };
   } catch (e) {
-    return defaultState();
+    return { status: "corrupt", state: null };
   }
 }
-function saveState(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+function readStored(key) {
+  try { return parseStored(localStorage.getItem(key)); } catch (e) { return { status: "corrupt", state: null }; }
+}
+function readLocalState() { return readStored(STORAGE_KEY); }
+function readBackupState() { return readStored(BACKUP_KEY); }
+/* Leitura síncrona (localStorage + cópia de segurança), usada como fallback
+   quando o IndexedDB não está disponível. Não grava nada. */
+function loadState() {
+  const local = readLocalState();
+  if (local.status === "ok") return normalizeState(local.state);
+  const backup = readBackupState();
+  if (backup.status === "ok") return normalizeState(backup.state);
+  const s = defaultState();
+  seedBookings(s);
+  return s;
 }
 
-let state = loadState();
+/* ---------- banco local (IndexedDB) ---------- */
+/* Toda gravação escreve no IndexedDB E mantém o localStorage atualizado como
+   espelho, além de uma cópia de segurança. Na abertura, o IndexedDB é lido
+   primeiro; se estiver vazio, os dados do localStorage são migrados para ele
+   automaticamente; se o principal estiver corrompido, restaura da cópia. */
+let db = null;
+let idbWriteChain = Promise.resolve();
+
+function idbSupported() {
+  try { return typeof indexedDB !== "undefined" && !!indexedDB; } catch (e) { return false; }
+}
+function openDB() {
+  return new Promise(function (resolve) {
+    if (!idbSupported()) { resolve(null); return; }
+    let req;
+    try { req = indexedDB.open(DB_NAME, DB_VERSION); } catch (e) { resolve(null); return; }
+    let done = false;
+    const timer = setTimeout(function () {
+      if (done) return;
+      done = true;
+      try { if (req.transaction) req.transaction.abort(); } catch (e) {}
+      resolve(null);
+    }, 3000);
+    req.onupgradeneeded = function () {
+      try {
+        const database = req.result;
+        if (!database.objectStoreNames.contains(DB_STORE)) database.createObjectStore(DB_STORE);
+      } catch (e) {}
+    };
+    req.onsuccess = function () { if (!done) { done = true; clearTimeout(timer); resolve(req.result); } };
+    req.onerror = function () { if (!done) { done = true; clearTimeout(timer); resolve(null); } };
+    req.onblocked = function () { /* aguarda; o timeout resolve se travar */ };
+  });
+}
+function idbGetState(database) {
+  return new Promise(function (resolve, reject) {
+    let tx, req;
+    try {
+      tx = database.transaction(DB_STORE, "readonly");
+      req = tx.objectStore(DB_STORE).get(DB_STATE_KEY);
+    } catch (e) { reject(e); return; }
+    req.onsuccess = function () { resolve(req.result == null ? null : String(req.result)); };
+    req.onerror = function () { reject(req.error || new Error("Falha ao ler o banco local.")); };
+  });
+}
+function idbPutState(database, raw) {
+  return new Promise(function (resolve, reject) {
+    let tx;
+    try { tx = database.transaction(DB_STORE, "readwrite"); } catch (e) { reject(e); return; }
+    tx.oncomplete = function () { resolve(); };
+    tx.onerror = function () { reject(tx.error || new Error("Falha ao gravar no banco local.")); };
+    tx.onabort = function () { reject(tx.error || new Error("Gravação no banco local cancelada.")); };
+    try { tx.objectStore(DB_STORE).put(raw, DB_STATE_KEY); } catch (e) { reject(e); }
+  });
+}
+function idbClearState(database) {
+  return new Promise(function (resolve, reject) {
+    let tx;
+    try { tx = database.transaction(DB_STORE, "readwrite"); } catch (e) { reject(e); return; }
+    tx.oncomplete = function () { resolve(); };
+    tx.onerror = function () { reject(tx.error || new Error("Falha ao limpar o banco local.")); };
+    try { tx.objectStore(DB_STORE).clear(); } catch (e) { reject(e); }
+  });
+}
+/* Espelho + cópia de segurança no localStorage, de forma síncrona. */
+function persistLocal(s) {
+  const raw = JSON.stringify(s);
+  try { localStorage.setItem(STORAGE_KEY, raw); } catch (e) {}
+  try { localStorage.setItem(BACKUP_KEY, raw); } catch (e) {}
+}
+function queueIdbWrite(raw) {
+  if (!db) return;
+  idbWriteChain = idbWriteChain
+    .then(function () { return idbPutState(db, raw); })
+    .catch(function () {});
+}
+/* Grava em todos os lugares. Retorna false só quando não conseguiu salvar
+   em lugar nenhum (localStorage cheio/bloqueado E sem IndexedDB). */
+function saveState(s) {
+  const raw = JSON.stringify(s);
+  let localOk = true;
+  try { localStorage.setItem(STORAGE_KEY, raw); } catch (e) { localOk = false; }
+  try { localStorage.setItem(BACKUP_KEY, raw); } catch (e) {}
+  if (db) queueIdbWrite(raw);
+  return localOk || !!db;
+}
+/* Abertura: IndexedDB primeiro; se vazio, migra do localStorage; se o
+   principal estiver corrompido, restaura da cópia de segurança; sem nada,
+   cria o estado inicial. Um estado válido nunca é sobrescrito por um vazio. */
+async function bootState() {
+  const local = readLocalState();
+  const backup = readBackupState();
+  let picked = null;
+  try { db = await openDB(); } catch (e) { db = null; }
+  if (db) {
+    let rawIdb = null;
+    try { rawIdb = await idbGetState(db); } catch (e) { rawIdb = null; }
+    const fromIdb = parseStored(rawIdb);
+    if (fromIdb.status === "ok") picked = normalizeState(fromIdb.state);
+    else if (local.status === "ok") picked = normalizeState(local.state);
+    else if (backup.status === "ok") picked = normalizeState(backup.state);
+    else { picked = defaultState(); seedBookings(picked); }
+    persistLocal(picked);
+    try { await idbPutState(db, JSON.stringify(picked)); } catch (e) {}
+  } else {
+    if (local.status === "ok") picked = normalizeState(local.state);
+    else if (backup.status === "ok") picked = normalizeState(backup.state);
+    else { picked = defaultState(); seedBookings(picked); }
+    persistLocal(picked);
+  }
+  state = picked;
+}
+function updateStorageStatus() {
+  const el = $("data-storage-status");
+  if (!el) return;
+  el.textContent = db
+    ? "Banco local ativo — os dados ficam salvos neste navegador, com cópia de segurança."
+    : "Banco local indisponível neste navegador — os dados ficam salvos no armazenamento do navegador.";
+}
+
+let state = defaultState(); // provisório até o boot carregar o estado salvo
 let selectedSlot = null;
 
 const $ = function (id) { return document.getElementById(id); };
@@ -719,7 +868,7 @@ function handleBarberPhotoFile(barberId, file) {
       }
       collectBarberEdits();
       b.photo = photoUrl;
-      try { saveState(state); } catch (e) {
+      if (!saveState(state)) {
         delete b.photo;
         showSettingsError("Não consegui salvar a foto (espaço cheio). Tente uma foto menor.");
         return;
@@ -899,15 +1048,61 @@ $("data-export").addEventListener("click", function () {
   a.click();
   URL.revokeObjectURL(a.href);
 });
+$("data-import").addEventListener("change", function () {
+  const file = this.files && this.files[0];
+  const msg = $("data-import-msg");
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onerror = function () {
+    msg.textContent = "Não consegui ler esse arquivo.";
+    msg.hidden = false;
+  };
+  reader.onload = function () {
+    let parsed = null;
+    try { parsed = JSON.parse(String(reader.result)); } catch (e) { parsed = null; }
+    if (!parsed || !isValidState(parsed)) {
+      msg.textContent = "Esse arquivo não é uma cópia de segurança válida da Casa Nostra Barbearia.";
+      msg.hidden = false;
+      return;
+    }
+    if (!confirm("Importar esta cópia de segurança? Os dados atuais (agendamentos e configurações) serão substituídos.")) return;
+    state = normalizeState(parsed);
+    saveState(state);
+    renderPrices(); initBookingForm(); initPanel(); renderSettings();
+    msg.textContent = "Cópia de segurança importada com sucesso!";
+    msg.hidden = false;
+  };
+  reader.readAsText(file);
+  this.value = ""; // permite importar o mesmo arquivo de novo
+});
 $("data-reset").addEventListener("click", function () {
   if (!confirm("Apagar TODOS os agendamentos e configurações? Isso não pode ser desfeito.")) return;
-  localStorage.removeItem(STORAGE_KEY);
-  state = loadState();
+  try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+  try { localStorage.removeItem(BACKUP_KEY); } catch (e) {}
+  state = defaultState();
+  seedBookings(state);
+  // Apaga o banco primeiro e só depois grava o estado novo, na mesma fila,
+  // para a limpeza não apagar o estado recém-criado.
+  if (db) {
+    idbWriteChain = idbWriteChain
+      .then(function () { return idbClearState(db); })
+      .catch(function () {});
+  }
+  saveState(state);
   renderPrices(); initBookingForm(); initPanel(); renderSettings();
 });
 
 /* ---------- init ---------- */
-renderPrices();
-initBookingForm();
-initPanel();
-renderSettings();
+/* A inicialização aguarda o banco local para não perder nem sobrescrever
+   nenhum dado salvo; se o banco não existir, usa só o localStorage. */
+function initUI() {
+  renderPrices();
+  initBookingForm();
+  initPanel();
+  renderSettings();
+  updateStorageStatus();
+}
+bootState().then(initUI).catch(function () {
+  try { state = loadState(); } catch (e) { state = defaultState(); }
+  initUI();
+});
