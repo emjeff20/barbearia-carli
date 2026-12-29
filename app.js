@@ -69,7 +69,12 @@ function defaultState() {
       services: [
         { id: "corte", name: "Corte", price: 40, duration: 30 },
         { id: "barba", name: "Barba", price: 35, duration: 30 },
-        { id: "corte-barba", name: "Corte e barba", price: 70, duration: 60 }
+        { id: "corte-barba", name: "Corte e barba", price: 70, duration: 60 },
+        { id: "sobrancelha", name: "Sobrancelha", price: 15, duration: 15 },
+        { id: "luzes", name: "Luzes", price: 100, duration: 120 },
+        { id: "hidratacao", name: "Hidratação", price: 40, duration: 30 },
+        { id: "pigmentacao", name: "Pigmentação", price: 25, duration: 20 },
+        { id: "progressiva", name: "Progressiva masculina", price: 100, duration: 90 }
       ]
     },
     bookings: []
@@ -99,12 +104,20 @@ function isValidState(s) {
     Array.isArray(s.bookings);
 }
 /* Completa campos que faltam com os padrões, sem apagar nada que já existe.
-   Protege contra estados antigos ou parcialmente corrompidos. */
+   Protege contra estados antigos ou parcialmente corrompidos.
+   Serviços e barbeiros novos do padrão entram no final da lista, para quem
+   já usava o site também receber os serviços novos sem perder nada. */
 function normalizeState(s) {
   const d = defaultState();
   const settings = Object.assign({}, d.settings, s.settings || {});
   if (!Array.isArray(settings.barbers)) settings.barbers = d.settings.barbers;
   if (!Array.isArray(settings.services)) settings.services = d.settings.services;
+  ["barbers", "services"].forEach(function (key) {
+    const have = settings[key].map(function (x) { return x.id; });
+    d.settings[key].forEach(function (item) {
+      if (have.indexOf(item.id) === -1) settings[key].push(item);
+    });
+  });
   if (!Array.isArray(settings.closedWeekdays)) settings.closedWeekdays = d.settings.closedWeekdays;
   if (!Array.isArray(settings.closedDates)) settings.closedDates = [];
   return { settings: settings, bookings: Array.isArray(s.bookings) ? s.bookings : [] };
