@@ -1,0 +1,56 @@
+# Barbearia Carli — Sistema de agendamento
+
+Sistema web da **Barbearia Carli**: agendamento online para o cliente e painel de gestão para a barbearia. Site estático, sem servidor e sem banco de dados — os dados ficam salvos no navegador (localStorage).
+
+Inspirado no site de referência enviado pelo Jefferson: https://starlit-choux-f4bd3a.netlify.app ("Barbearia Carli | Agende seu horário").
+
+## O que o sistema faz (MVP — itens 1 e 2)
+
+### 1. Agendamento (cliente)
+- Escolhe o serviço: **Corte R$ 40**, **Barba R$ 35** ou **Corte e barba R$ 70**.
+- Escolhe o barbeiro (ou "Qualquer barbeiro", que usa o primeiro livre).
+- Escolhe o dia e o horário. Horários já ocupados aparecem riscados e não podem ser selecionados — não dá para agendar dois clientes no mesmo horário com o mesmo barbeiro.
+- Informa nome e WhatsApp e reserva. Aparece a confirmação **"Horário reservado!"** com o resumo e o botão **"Enviar confirmação pelo WhatsApp"**, que abre o WhatsApp da barbearia com a mensagem pronta.
+
+### 2. Painel da barbearia
+- Agenda do dia, próximo cliente e previsão do dia em R$.
+- Por agendamento: **Confirmar, Concluir, Falta, Cancelar e Remarcar**.
+- Busca por nome ou telefone do cliente.
+- **Agendamento manual**: a barbearia cria um horário direto no painel.
+- **Histórico**: atendimentos concluídos, faltas e cancelamentos mais recentes.
+
+### Configurações
+- Número de WhatsApp da barbearia (usado no botão de confirmação).
+- Barbeiros: adicionar, renomear, ativar/desativar e excluir.
+- Serviços e preços: nome, preço e duração de cada serviço.
+- Horário de funcionamento: abertura, fechamento e duração do intervalo.
+- Dias fechados da semana e datas fechadas específicas.
+- Exportar os dados em JSON e apagar todos os dados.
+
+## Como rodar localmente
+
+Não precisa instalar nada. Basta abrir o arquivo `index.html` no navegador (duplo clique) ou servir a pasta com um servidor simples:
+
+```bash
+# com Python
+python3 -m http.server 8000
+# depois abra http://localhost:8000
+
+# ou com Node
+npx serve .
+```
+
+Os agendamentos de exemplo (Carlos, Rafael e João Pedro, no dia de hoje) aparecem no painel na primeira abertura, para demonstrar a agenda. Para apagar tudo, use **Configurações → Apagar todos os dados**.
+
+## Estrutura
+
+| Arquivo | O que é |
+| --- | --- |
+| `index.html` | Estrutura das três telas: Agendar, Painel e Configurações |
+| `styles.css` | Visual da barbearia (tema escuro) |
+| `app.js` | Toda a lógica: agenda, conflitos de horário, painel e configurações |
+| `README.md` | Este arquivo |
+
+## Publicar online
+
+O projeto é um site estático, então pode ser publicado no Cloudflare Pages (ou Netlify/Vercel) apontando para este repositório no GitHub. No Cloudflare Pages: **Workers & Pages → Create → Pages → Connect to Git** → escolha o repositório `emjeff20/barbearia-carli` → framework "None" (site estático, sem build) → Deploy.

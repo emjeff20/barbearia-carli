@@ -1,0 +1,673 @@
+/* Barbearia Carli — agendamento + painel (MVP)
+   Persistência: localStorage, chave "barbearia-carli-v1".
+   Site estático: sem servidor, sem banco. */
+"use strict";
+
+const STORAGE_KEY = "barbearia-carli-v1";
+const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+function uid() {
+  return "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+function todayStr() {
+  const d = new Date();
+  return toDateStr(d);
+}
+function toDateStr(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return y + "-" + m + "-" + day;
+}
+function fmtDate(dateStr) {
+  if (!dateStr) return "";
+  const parts = dateStr.split("-");
+  return parts[2] + "/" + parts[1] + "/" + parts[0];
+}
+function fmtBRL(value) {
+  return Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+function timeToMin(t) {
+  const p = String(t).split(":");
+  return Number(p[0]) * 60 + Number(p[1]);
+}
+function minToTime(min) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0");
+}
+function addMin(t, minutes) {
+  return minToTime(timeToMin(t) + minutes);
+}
+function escapeHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function defaultState() {
+  return {
+    settings: {
+      shopName: "Barbearia Carli",
+      whatsapp: "", // só números, ex.: 5511999999999
+      openHour: "09:00",
+      closeHour: "19:00",
+      slotMinutes: 30,
+      closedWeekdays: [0], // domingo fechado
+      closedDates: [],
+      barbers: [
+        { id: "carli", name: "Carli", active: true },
+        { id: "diego", name: "Diego", active: true },
+        { id: "rafael", name: "Rafael", active: true }
+      ],
+      services: [
+        { id: "corte", name: "Corte", price: 40, duration: 30 },
+        { id: "barba", name: "Barba", price: 35, duration: 30 },
+        { id: "corte-barba", name: "Corte e barba", price: 70, duration: 60 }
+      ]
+    },
+    bookings: []
+  };
+}
+
+function seedBookings(state) {
+  const today = todayStr();
+  const seed = [
+    { time: "09:30", client: "Carlos Silva", phone: "(11) 98888-1111", serviceId: "corte", barberId: "carli", status: "confirmado" },
+    { time: "10:30", client: "Rafael Souza", phone: "(11) 97777-2222", serviceId: "corte-barba", barberId: "diego", status: "pendente" },
+    { time: "14:00", client: "João Pedro", phone: "(11) 96666-3333", serviceId: "barba", barberId: "carli", status: "confirmado" }
+  ];
+  seed.forEach(function (s) {
+    state.bookings.push({
+      id: uid(), client: s.client, phone: s.phone, serviceId: s.serviceId,
+      barberId: s.barberId, date: today, time: s.time, status: s.status,
+      createdAt: new Date().toISOString(), notes: ""
+    });
+  });
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      const state = defaultState();
+      seedBookings(state);
+      saveState(state);
+      return state;
+    }
+    const state = JSON.parse(raw);
+    if (!state.settings || !Array.isArray(state.bookings)) return defaultState();
+    return state;
+  } catch (e) {
+    return defaultState();
+  }
+}
+function saveState(state) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+let state = loadState();
+let selectedSlot = null;
+
+const $ = function (id) { return document.getElementById(id); };
+function scrollToEl(el) {
+  if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ behavior: "smooth" });
+}
+
+/* ---------- lookups ---------- */
+function serviceById(id) {
+  return state.settings.services.find(function (s) { return s.id === id; }) || null;
+}
+function barberById(id) {
+  return state.settings.barbers.find(function (b) { return b.id === id; }) || null;
+}
+function activeBarbers() {
+  return state.settings.barbers.filter(function (b) { return b.active; });
+}
+function activeBookingsFor(dateStr, barberId) {
+  return state.bookings.filter(function (b) {
+    return b.date === dateStr && b.barberId === barberId &&
+      b.status !== "cancelado" && b.status !== "falta";
+  });
+}
+function isClosedDay(dateStr) {
+  if (!dateStr) return false;
+  if (state.settings.closedDates.indexOf(dateStr) !== -1) return true;
+  const d = new Date(dateStr + "T12:00:00");
+  return state.settings.closedWeekdays.indexOf(d.getDay()) !== -1;
+}
+function overlaps(aStart, aEnd, bStart, bEnd) {
+  return timeToMin(aStart) < timeToMin(bEnd) && timeToMin(bStart) < timeToMin(aEnd);
+}
+function isSlotFree(dateStr, barberId, start, duration, ignoreId) {
+  const end = addMin(start, duration);
+  if (timeToMin(end) > timeToMin(state.settings.closeHour)) return false;
+  return !activeBookingsFor(dateStr, barberId).some(function (b) {
+    if (ignoreId && b.id === ignoreId) return false;
+    const svc = serviceById(b.serviceId);
+    const dur = svc ? svc.duration : 30;
+    return overlaps(start, end, b.time, addMin(b.time, dur));
+  });
+}
+function freeBarberFor(dateStr, start, duration) {
+  return activeBarbers().find(function (b) {
+    return isSlotFree(dateStr, b.id, start, duration, null);
+  }) || null;
+}
+function slotList(dateStr, serviceId, barberId, ignoreId) {
+  const svc = serviceById(serviceId);
+  if (!svc || !dateStr || isClosedDay(dateStr)) return [];
+  const out = [];
+  const step = state.settings.slotMinutes || 30;
+  const nowMin = (dateStr === todayStr())
+    ? new Date().getHours() * 60 + new Date().getMinutes()
+    : -1;
+  for (let t = timeToMin(state.settings.openHour); t + svc.duration <= timeToMin(state.settings.closeHour); t += step) {
+    const start = minToTime(t);
+    let free = t > nowMin; // horários já passados hoje não podem ser agendados
+    if (free) {
+      if (barberId === "any") {
+        free = activeBarbers().some(function (b) { return isSlotFree(dateStr, b.id, start, svc.duration, ignoreId); });
+      } else {
+        free = isSlotFree(dateStr, barberId, start, svc.duration, ignoreId);
+      }
+    }
+    out.push({ time: start, free: free });
+  }
+  return out;
+}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll(".tab").forEach(function (btn) {
+  btn.addEventListener("click", function () {
+    document.querySelectorAll(".tab").forEach(function (b) {
+      b.classList.remove("active");
+      b.setAttribute("aria-selected", "false");
+    });
+    btn.classList.add("active");
+    btn.setAttribute("aria-selected", "true");
+    document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });
+    $("view-" + btn.dataset.view).classList.add("active");
+    if (btn.dataset.view === "panel") renderPanel();
+    if (btn.dataset.view === "settings") renderSettings();
+  });
+});
+function showView(name) {
+  document.querySelector('.tab[data-view="' + name + '"]').click();
+}
+
+/* ---------- booking (cliente) ---------- */
+function renderPrices() {
+  $("price-list").innerHTML = state.settings.services.map(function (s) {
+    return '<div class="price-card"><strong>' + escapeHtml(s.name) + '</strong>' +
+      '<span class="price">' + fmtBRL(s.price) + '</span><br>' +
+      '<small>' + s.duration + ' min</small>' +
+      '<button type="button" class="btn ghost" data-service="' + s.id + '">Agendar este</button></div>';
+  }).join("");
+  document.querySelectorAll("#price-list [data-service]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      $("bk-service").value = btn.dataset.service;
+      refreshSlots();
+      scrollToEl($("booking-form"));
+    });
+  });
+}
+function fillServiceSelect(select, services) {
+  select.innerHTML = services.map(function (s) {
+    return '<option value="' + s.id + '">' + escapeHtml(s.name) + ' — ' + fmtBRL(s.price) + ' (' + s.duration + ' min)</option>';
+  }).join("");
+}
+function fillBarberSelect(select, includeAny) {
+  let html = "";
+  if (includeAny) html += '<option value="any">Qualquer barbeiro (primeiro livre)</option>';
+  html += activeBarbers().map(function (b) {
+    return '<option value="' + b.id + '">' + escapeHtml(b.name) + '</option>';
+  }).join("");
+  select.innerHTML = html;
+}
+function initBookingForm() {
+  fillServiceSelect($("bk-service"), state.settings.services);
+  fillBarberSelect($("bk-barber"), true);
+  $("bk-date").min = todayStr();
+  $("bk-date").value = todayStr();
+  ["bk-service", "bk-barber", "bk-date"].forEach(function (id) {
+    $(id).addEventListener("change", refreshSlots);
+  });
+  refreshSlots();
+}
+function refreshSlots() {
+  selectedSlot = null;
+  const slotsEl = $("bk-slots");
+  const hint = $("bk-slots-hint");
+  const dateStr = $("bk-date").value;
+  const serviceId = $("bk-service").value;
+  const barberId = $("bk-barber").value;
+  if (!dateStr || !serviceId) { slotsEl.innerHTML = ""; hint.textContent = "Escolha o serviço, o barbeiro e o dia para ver os horários livres."; return; }
+  if (isClosedDay(dateStr)) {
+    slotsEl.innerHTML = "";
+    hint.textContent = "A barbearia está fechada neste dia. Escolha outra data.";
+    return;
+  }
+  const slots = slotList(dateStr, serviceId, barberId, null);
+  if (!slots.length) { slotsEl.innerHTML = ""; hint.textContent = "Sem horários neste dia."; return; }
+  hint.textContent = "Horários riscados já estão ocupados.";
+  slotsEl.innerHTML = "";
+  slots.forEach(function (s) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "slot";
+    btn.textContent = s.time;
+    btn.disabled = !s.free;
+    btn.addEventListener("click", function () {
+      document.querySelectorAll("#bk-slots .slot").forEach(function (x) { x.classList.remove("selected"); });
+      btn.classList.add("selected");
+      selectedSlot = s.time;
+      $("bk-error").hidden = true;
+    });
+    slotsEl.appendChild(btn);
+  });
+}
+
+function whatsappLink(booking) {
+  const number = (state.settings.whatsapp || "").replace(/\D/g, "");
+  if (!number) return "";
+  const svc = serviceById(booking.serviceId);
+  const barb = barberById(booking.barberId);
+  const text = "Olá! Quero confirmar meu horário na Barbearia Carli: " +
+    (svc ? svc.name : "") + " com " + (barb ? barb.name : "") +
+    ", dia " + fmtDate(booking.date) + " às " + booking.time +
+    ". — " + booking.client;
+  return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
+}
+
+$("booking-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  const err = $("bk-error");
+  const name = $("bk-name").value.trim();
+  const dateStr = $("bk-date").value;
+  const serviceId = $("bk-service").value;
+  let barberId = $("bk-barber").value;
+  const svc = serviceById(serviceId);
+  if (!svc) { err.textContent = "Escolha um serviço."; err.hidden = false; return; }
+  if (!dateStr) { err.textContent = "Escolha o dia."; err.hidden = false; return; }
+  if (isClosedDay(dateStr)) { err.textContent = "A barbearia está fechada neste dia."; err.hidden = false; return; }
+  if (!selectedSlot) { err.textContent = "Escolha um horário livre."; err.hidden = false; return; }
+  if (name.length < 2) { err.textContent = "Informe seu nome."; err.hidden = false; return; }
+  if (barberId === "any") {
+    const free = freeBarberFor(dateStr, selectedSlot, svc.duration);
+    if (!free) { err.textContent = "Esse horário acabou de ser ocupado. Escolha outro."; err.hidden = false; refreshSlots(); return; }
+    barberId = free.id;
+  } else if (!isSlotFree(dateStr, barberId, selectedSlot, svc.duration, null)) {
+    err.textContent = "Esse horário acabou de ser ocupado. Escolha outro.";
+    err.hidden = false; refreshSlots(); return;
+  }
+  const booking = {
+    id: uid(), client: name, phone: $("bk-phone").value.trim(),
+    serviceId: serviceId, barberId: barberId, date: dateStr, time: selectedSlot,
+    status: "pendente", createdAt: new Date().toISOString(), notes: ""
+  };
+  state.bookings.push(booking);
+  saveState(state);
+  err.hidden = true;
+  const barb = barberById(barberId);
+  $("booking-success-text").textContent =
+    svc.name + " com " + (barb ? barb.name : "") + " — " + fmtDate(dateStr) +
+    " às " + selectedSlot + " — " + fmtBRL(svc.price) + ". Cliente: " + name + ".";
+  const link = whatsappLink(booking);
+  const waBtn = $("booking-whatsapp");
+  if (link) {
+    waBtn.href = link;
+    waBtn.style.display = "";
+    $("booking-whatsapp-hint").hidden = true;
+  } else {
+    waBtn.style.display = "none";
+    $("booking-whatsapp-hint").hidden = false;
+  }
+  $("booking-success").hidden = false;
+  $("booking-form").hidden = true;
+  scrollToEl($("booking-success"));
+});
+$("booking-new").addEventListener("click", function () {
+  $("booking-form").reset();
+  $("booking-form").hidden = false;
+  $("booking-success").hidden = true;
+  $("bk-date").value = todayStr();
+  initBookingForm();
+});
+
+/* ---------- painel ---------- */
+const STATUS_LABEL = { pendente: "Pendente", confirmado: "Confirmado", concluido: "Concluído", falta: "Falta", cancelado: "Cancelado" };
+
+function bookingRow(b) {
+  const svc = serviceById(b.serviceId);
+  const barb = barberById(b.barberId);
+  const div = document.createElement("div");
+  div.className = "booking-row";
+  div.innerHTML =
+    '<div class="time">' + escapeHtml(b.time) + '</div>' +
+    '<div class="who"><strong>' + escapeHtml(b.client) +
+    '<span class="badge ' + b.status + '">' + STATUS_LABEL[b.status] + '</span></strong>' +
+    '<small>' + escapeHtml(svc ? svc.name : "") + ' · ' + escapeHtml(barb ? barb.name : "") +
+    ' · ' + fmtBRL(svc ? svc.price : 0) +
+    (b.phone ? ' · ' + escapeHtml(b.phone) : '') + '</small></div>';
+  const actions = document.createElement("div");
+  actions.className = "row-actions";
+  function addBtn(label, cls, fn) {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "btn small " + cls; btn.textContent = label;
+    btn.addEventListener("click", fn);
+    actions.appendChild(btn);
+  }
+  if (b.status === "pendente") addBtn("Confirmar", "primary", function () { setStatus(b.id, "confirmado"); });
+  if (b.status === "pendente" || b.status === "confirmado") {
+    addBtn("Concluir", "ghost", function () { setStatus(b.id, "concluido"); });
+    addBtn("Falta", "ghost", function () { setStatus(b.id, "falta"); });
+  }
+  if (b.status !== "cancelado" && b.status !== "concluido") {
+    addBtn("Remarcar", "ghost", function () { toggleReschedule(div, b); });
+    addBtn("Cancelar", "danger", function () { setStatus(b.id, "cancelado"); });
+  }
+  div.appendChild(actions);
+  return div;
+}
+function setStatus(id, status) {
+  const b = state.bookings.find(function (x) { return x.id === id; });
+  if (!b) return;
+  b.status = status;
+  saveState(state);
+  renderPanel();
+}
+function toggleReschedule(rowEl, b) {
+  const existing = rowEl.querySelector(".reschedule");
+  if (existing) { existing.remove(); return; }
+  const svc = serviceById(b.serviceId);
+  const form = document.createElement("div");
+  form.className = "reschedule";
+  form.innerHTML =
+    '<label><span>Dia</span><input type="date" class="rs-date" value="' + b.date + '" min="' + todayStr() + '"></label>' +
+    '<label><span>Horário</span><select class="rs-time"></select></label>' +
+    '<button type="button" class="btn small primary rs-save">Salvar</button>';
+  rowEl.appendChild(form);
+  const dateInput = form.querySelector(".rs-date");
+  const timeSelect = form.querySelector(".rs-time");
+  function fillTimes() {
+    const slots = slotList(dateInput.value, b.serviceId, b.barberId, b.id);
+    const currentFree = slots.some(function (s) { return s.time === b.time; });
+    timeSelect.innerHTML = slots.filter(function (s) { return s.free; }).map(function (s) {
+      return '<option value="' + s.time + '"' + (s.time === b.time ? " selected" : "") + '>' + s.time + '</option>';
+    }).join("") || '<option value="">Sem horário livre</option>';
+    if (!currentFree && dateInput.value === b.date) {
+      // mantém o horário atual visível mesmo que o slot não apareça como livre
+      const opt = document.createElement("option");
+      opt.value = b.time; opt.textContent = b.time + " (atual)"; opt.selected = true;
+      timeSelect.prepend(opt);
+    }
+  }
+  dateInput.addEventListener("change", fillTimes);
+  fillTimes();
+  form.querySelector(".rs-save").addEventListener("click", function () {
+    const newDate = dateInput.value;
+    const newTime = timeSelect.value;
+    if (!newDate || !newTime) return;
+    if (isClosedDay(newDate)) { alert("A barbearia está fechada neste dia."); return; }
+    if (!isSlotFree(newDate, b.barberId, newTime, svc ? svc.duration : 30, b.id)) {
+      alert("Esse horário já está ocupado para este barbeiro.");
+      return;
+    }
+    b.date = newDate; b.time = newTime;
+    saveState(state);
+    renderPanel();
+  });
+}
+function renderPanel() {
+  const dateStr = $("panel-date").value || todayStr();
+  const query = $("panel-search").value.trim().toLowerCase();
+  const dayBookings = state.bookings
+    .filter(function (b) { return b.date === dateStr; })
+    .filter(function (b) {
+      if (!query) return true;
+      return b.client.toLowerCase().indexOf(query) !== -1 ||
+        (b.phone || "").toLowerCase().indexOf(query) !== -1;
+    })
+    .sort(function (a, b2) { return a.time.localeCompare(b2.time); });
+  const agenda = $("agenda");
+  agenda.innerHTML = "";
+  dayBookings.forEach(function (b) { agenda.appendChild(bookingRow(b)); });
+  $("agenda-empty").hidden = dayBookings.length > 0;
+
+  const active = dayBookings.filter(function (b) { return b.status !== "cancelado" && b.status !== "falta"; });
+  const total = active.reduce(function (sum, b) {
+    const svc = serviceById(b.serviceId);
+    return sum + (svc ? svc.price : 0);
+  }, 0);
+  $("stat-count").textContent = String(active.length);
+  $("stat-total").textContent = fmtBRL(total);
+  const now = new Date();
+  const next = state.bookings
+    .filter(function (b) { return b.date === dateStr && (b.status === "pendente" || b.status === "confirmado"); })
+    .filter(function (b) { return b.time >= minToTime(now.getHours() * 60 + now.getMinutes()) || b.date !== todayStr(); })
+    .sort(function (a, b2) { return a.time.localeCompare(b2.time); })[0];
+  $("stat-next").textContent = next ? next.time + " · " + next.client : "—";
+
+  const history = state.bookings
+    .filter(function (b) { return b.status === "concluido" || b.status === "falta" || b.status === "cancelado"; })
+    .sort(function (a, b2) { return (b2.date + b2.time).localeCompare(a.date + a.time); })
+    .slice(0, 20);
+  const histEl = $("history");
+  histEl.innerHTML = "";
+  history.forEach(function (b) {
+    const row = bookingRow(b);
+    const who = row.querySelector(".who small");
+    if (who) who.textContent = fmtDate(b.date) + " · " + who.textContent;
+    histEl.appendChild(row);
+  });
+  $("history-empty").hidden = history.length > 0;
+}
+function initPanel() {
+  $("panel-date").value = todayStr();
+  $("panel-date").addEventListener("change", renderPanel);
+  $("panel-search").addEventListener("input", renderPanel);
+  $("panel-today").addEventListener("click", function () { $("panel-date").value = todayStr(); renderPanel(); });
+  fillServiceSelect($("mn-service"), state.settings.services);
+  fillBarberSelect($("mn-barber"), false);
+  $("mn-date").value = todayStr();
+  $("mn-date").min = todayStr();
+  function fillManualTimes() {
+    const slots = slotList($("mn-date").value, $("mn-service").value, $("mn-barber").value, null);
+    $("mn-time").innerHTML = slots.map(function (s) {
+      return '<option value="' + s.time + '"' + (s.free ? "" : " disabled") + '>' + s.time + (s.free ? "" : " (ocupado)") + '</option>';
+    }).join("");
+  }
+  ["mn-service", "mn-barber", "mn-date"].forEach(function (id) { $(id).addEventListener("change", fillManualTimes); });
+  fillManualTimes();
+  $("manual-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    const err = $("mn-error");
+    const svc = serviceById($("mn-service").value);
+    const dateStr = $("mn-date").value;
+    const time = $("mn-time").value;
+    const name = $("mn-name").value.trim();
+    if (!svc || !dateStr || !time) { err.textContent = "Preencha serviço, dia e horário."; err.hidden = false; return; }
+    if (name.length < 2) { err.textContent = "Informe o nome do cliente."; err.hidden = false; return; }
+    if (isClosedDay(dateStr)) { err.textContent = "A barbearia está fechada neste dia."; err.hidden = false; return; }
+    if (!isSlotFree(dateStr, $("mn-barber").value, time, svc.duration, null)) {
+      err.textContent = "Esse horário já está ocupado para este barbeiro."; err.hidden = false; return;
+    }
+    state.bookings.push({
+      id: uid(), client: name, phone: $("mn-phone").value.trim(),
+      serviceId: svc.id, barberId: $("mn-barber").value, date: dateStr, time: time,
+      status: "confirmado", createdAt: new Date().toISOString(), notes: ""
+    });
+    saveState(state);
+    err.hidden = true;
+    $("manual-form").reset();
+    $("mn-date").value = todayStr();
+    fillManualTimes();
+    renderPanel();
+  });
+  renderPanel();
+}
+
+/* ---------- configurações ---------- */
+function renderSettings() {
+  const s = state.settings;
+  $("st-whatsapp").value = s.whatsapp || "";
+  $("st-open").value = s.openHour;
+  $("st-close").value = s.closeHour;
+  $("st-slot").value = s.slotMinutes;
+  $("st-closed-dates").value = (s.closedDates || []).join("\n");
+  const wd = $("st-closed-weekdays");
+  wd.innerHTML = "";
+  WEEKDAYS.forEach(function (label, i) {
+    const chip = document.createElement("label");
+    chip.className = "chip";
+    chip.innerHTML = '<input type="checkbox" value="' + i + '"' + (s.closedWeekdays.indexOf(i) !== -1 ? " checked" : "") + '> ' + label;
+    wd.appendChild(chip);
+  });
+  const barbersEl = $("st-barbers");
+  barbersEl.innerHTML = "";
+  s.barbers.forEach(function (b) {
+    const row = document.createElement("div");
+    row.className = "editor-row";
+    row.innerHTML =
+      '<input type="text" value="' + escapeHtml(b.name) + '" data-barber-name="' + b.id + '" aria-label="Nome do barbeiro">' +
+      '<label><input type="checkbox" data-barber-active="' + b.id + '"' + (b.active ? " checked" : "") + '> Ativo</label>' +
+      '<button type="button" class="btn small danger" data-barber-del="' + b.id + '">Excluir</button>';
+    barbersEl.appendChild(row);
+  });
+  barbersEl.querySelectorAll("[data-barber-del]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const id = btn.dataset.barberDel;
+      if (state.bookings.some(function (b) { return b.barberId === id; })) {
+        if (!confirm("Este barbeiro tem agendamentos. Excluir mesmo assim? Os agendamentos antigos continuam no histórico.")) return;
+      }
+      state.settings.barbers = state.settings.barbers.filter(function (b) { return b.id !== id; });
+      saveState(state);
+      renderSettings(); refreshBookingForms();
+    });
+  });
+  const servicesEl = $("st-services");
+  servicesEl.innerHTML = "";
+  s.services.forEach(function (svc) {
+    const row = document.createElement("div");
+    row.className = "editor-row";
+    row.innerHTML =
+      '<input type="text" value="' + escapeHtml(svc.name) + '" data-service-name="' + svc.id + '" aria-label="Nome do serviço">' +
+      '<input type="number" class="small" min="0" step="0.01" value="' + svc.price + '" data-service-price="' + svc.id + '" aria-label="Preço">' +
+      '<input type="number" class="small" min="15" step="15" value="' + svc.duration + '" data-service-duration="' + svc.id + '" aria-label="Duração em minutos">' +
+      '<button type="button" class="btn small danger" data-service-del="' + svc.id + '">Excluir</button>';
+    servicesEl.appendChild(row);
+  });
+  servicesEl.querySelectorAll("[data-service-del]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const id = btn.dataset.serviceDel;
+      if (state.bookings.some(function (b) { return b.serviceId === id; })) {
+        if (!confirm("Este serviço tem agendamentos. Excluir mesmo assim?")) return;
+      }
+      state.settings.services = state.settings.services.filter(function (x) { return x.id !== id; });
+      saveState(state);
+      renderSettings(); refreshBookingForms();
+    });
+  });
+}
+function refreshBookingForms() {
+  renderPrices();
+  const svcVal = $("bk-service").value;
+  fillServiceSelect($("bk-service"), state.settings.services);
+  if (serviceById(svcVal)) $("bk-service").value = svcVal;
+  const barbVal = $("bk-barber").value;
+  fillBarberSelect($("bk-barber"), true);
+  if (barbVal === "any" || barberById(barbVal)) $("bk-barber").value = barbVal;
+  fillServiceSelect($("mn-service"), state.settings.services);
+  fillBarberSelect($("mn-barber"), false);
+  refreshSlots();
+  renderPanel();
+}
+$("st-barber-add").addEventListener("click", function () {
+  const name = $("st-barber-new").value.trim();
+  if (name.length < 2) return;
+  state.settings.barbers.push({ id: uid(), name: name, active: true });
+  $("st-barber-new").value = "";
+  saveState(state);
+  renderSettings(); refreshBookingForms();
+});
+$("st-service-add").addEventListener("click", function () {
+  const name = $("st-service-new-name").value.trim();
+  const price = Number($("st-service-new-price").value);
+  const duration = Number($("st-service-new-duration").value) || 30;
+  if (name.length < 2 || !(price >= 0)) return;
+  state.settings.services.push({ id: uid(), name: name, price: price, duration: duration });
+  $("st-service-new-name").value = "";
+  $("st-service-new-price").value = "";
+  $("st-service-new-duration").value = "";
+  saveState(state);
+  renderSettings(); refreshBookingForms();
+});
+$("settings-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  const err = $("st-error");
+  const open = $("st-open").value;
+  const close = $("st-close").value;
+  const slot = Number($("st-slot").value);
+  if (!open || !close || timeToMin(close) <= timeToMin(open)) {
+    err.textContent = "O fechamento precisa ser depois da abertura."; err.hidden = false; return;
+  }
+  if (!(slot >= 15 && slot <= 120)) { err.textContent = "O intervalo precisa ser entre 15 e 120 minutos."; err.hidden = false; return; }
+  const whatsapp = $("st-whatsapp").value.replace(/\D/g, "");
+  if ($("st-whatsapp").value.trim() && whatsapp.length < 10) {
+    err.textContent = "Informe o WhatsApp com DDD (só números)."; err.hidden = false; return;
+  }
+  // barbeiros
+  document.querySelectorAll("[data-barber-name]").forEach(function (input) {
+    const b = barberById(input.dataset.barberName);
+    if (b) b.name = input.value.trim() || b.name;
+  });
+  document.querySelectorAll("[data-barber-active]").forEach(function (input) {
+    const b = barberById(input.dataset.barberActive);
+    if (b) b.active = input.checked;
+  });
+  // serviços
+  document.querySelectorAll("[data-service-name]").forEach(function (input) {
+    const svc = serviceById(input.dataset.serviceName);
+    if (svc) svc.name = input.value.trim() || svc.name;
+  });
+  document.querySelectorAll("[data-service-price]").forEach(function (input) {
+    const svc = serviceById(input.dataset.servicePrice);
+    if (svc) svc.price = Math.max(0, Number(input.value) || 0);
+  });
+  document.querySelectorAll("[data-service-duration]").forEach(function (input) {
+    const svc = serviceById(input.dataset.serviceDuration);
+    if (svc) svc.duration = Math.max(15, Number(input.value) || 30);
+  });
+  state.settings.whatsapp = whatsapp;
+  state.settings.openHour = open;
+  state.settings.closeHour = close;
+  state.settings.slotMinutes = slot;
+  state.settings.closedWeekdays = Array.from(document.querySelectorAll("#st-closed-weekdays input:checked")).map(function (i) { return Number(i.value); });
+  state.settings.closedDates = $("st-closed-dates").value.split("\n").map(function (x) { return x.trim(); }).filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x); });
+  saveState(state);
+  err.hidden = true;
+  $("st-saved").hidden = false;
+  setTimeout(function () { $("st-saved").hidden = true; }, 3000);
+  refreshBookingForms();
+});
+$("data-export").addEventListener("click", function () {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "barbearia-carli-dados.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+$("data-reset").addEventListener("click", function () {
+  if (!confirm("Apagar TODOS os agendamentos e configurações? Isso não pode ser desfeito.")) return;
+  localStorage.removeItem(STORAGE_KEY);
+  state = loadState();
+  renderPrices(); initBookingForm(); initPanel(); renderSettings();
+});
+
+/* ---------- init ---------- */
+renderPrices();
+initBookingForm();
+initPanel();
+renderSettings();

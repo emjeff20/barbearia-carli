@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Barbearia Carli | Agende seu horário</title>
+<meta name="description" content="Barbearia Carli — agende corte e barba online e acompanhe a agenda da barbearia.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <span class="brand-mark">✂</span>
+      <div>
+        <strong>Barbearia Carli</strong>
+        <small>Agende seu horário</small>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Seções do sistema">
+      <button class="tab active" data-view="booking" role="tab" aria-selected="true">Agendar</button>
+      <button class="tab" data-view="panel" role="tab" aria-selected="false">Painel da barbearia</button>
+      <button class="tab" data-view="settings" role="tab" aria-selected="false">Configurações</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- ============ AGENDAMENTO (cliente) ============ -->
+  <section id="view-booking" class="view active">
+    <div class="hero">
+      <h1>Agende seu horário</h1>
+      <p>Escolha o serviço, o barbeiro, o dia e a hora. O horário fica reservado na hora — sem espera e sem conflito.</p>
+    </div>
+
+    <h2>Tabela de preços</h2>
+    <div id="price-list" class="price-grid"></div>
+    <p class="muted">Duração e valores podem ser alterados em Configurações.</p>
+
+    <form id="booking-form" class="card form" novalidate>
+      <h2>Seu agendamento</h2>
+
+      <label class="field">
+        <span>Serviço</span>
+        <select id="bk-service" required></select>
+      </label>
+
+      <label class="field">
+        <span>Barbeiro</span>
+        <select id="bk-barber" required></select>
+      </label>
+
+      <label class="field">
+        <span>Dia</span>
+        <input type="date" id="bk-date" required>
+      </label>
+
+      <fieldset class="field">
+        <legend>Horário</legend>
+        <div id="bk-slots" class="slots" aria-live="polite"></div>
+        <p id="bk-slots-hint" class="muted">Escolha o serviço, o barbeiro e o dia para ver os horários livres.</p>
+      </fieldset>
+
+      <div class="grid-2">
+        <label class="field">
+          <span>Seu nome</span>
+          <input type="text" id="bk-name" placeholder="Ex.: Jefferson" required minlength="2">
+        </label>
+        <label class="field">
+          <span>Seu WhatsApp (opcional)</span>
+          <input type="tel" id="bk-phone" placeholder="(11) 99999-9999">
+        </label>
+      </div>
+
+      <p id="bk-error" class="error" role="alert" hidden></p>
+
+      <button type="submit" class="btn primary big">Reservar horário</button>
+      <p class="muted center">Ao reservar, você confirma o pedido pelo WhatsApp da barbearia.</p>
+    </form>
+
+    <div id="booking-success" class="card success" hidden>
+      <h2>Horário reservado!</h2>
+      <p id="booking-success-text"></p>
+      <div class="actions">
+        <a id="booking-whatsapp" class="btn whatsapp" href="#" target="_blank" rel="noopener">Enviar confirmação pelo WhatsApp</a>
+        <button type="button" id="booking-new" class="btn ghost">Fazer outro agendamento</button>
+      </div>
+      <p id="booking-whatsapp-hint" class="muted" hidden>Configure o número de WhatsApp da barbearia em Configurações para ativar o botão acima.</p>
+    </div>
+
+    <section class="card">
+      <h2>A casa</h2>
+      <p>Barbearia Carli — corte, barba e cuidado com o visual, com hora marcada e sem fila. Chegue no horário agendado e avise se precisar remarcar.</p>
+    </section>
+  </section>
+
+  <!-- ============ PAINEL (barbearia) ============ -->
+  <section id="view-panel" class="view">
+    <div class="hero">
+      <h1>Painel da barbearia</h1>
+      <p>Agenda do dia, próximo cliente e histórico. Confirme, conclua, remarque ou cancele sem sair daqui.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><span id="stat-next">—</span><small>Próximo cliente</small></div>
+      <div class="stat"><span id="stat-count">0</span><small>Atendimentos no dia</small></div>
+      <div class="stat"><span id="stat-total">R$ 0,00</span><small>Previsão do dia</small></div>
+    </div>
+
+    <div class="card panel-controls">
+      <label class="field inline">
+        <span>Dia da agenda</span>
+        <input type="date" id="panel-date">
+      </label>
+      <label class="field inline grow">
+        <span>Buscar cliente</span>
+        <input type="search" id="panel-search" placeholder="Nome ou telefone…">
+      </label>
+      <button type="button" id="panel-today" class="btn ghost">Hoje</button>
+    </div>
+
+    <h2>Agenda do dia</h2>
+    <div id="agenda" class="agenda"></div>
+    <p id="agenda-empty" class="muted" hidden>Nenhum agendamento neste dia.</p>
+
+    <details class="card">
+      <summary><strong>Agendamento manual</strong> <span class="muted">— criar um horário direto no painel</span></summary>
+      <form id="manual-form" class="form" novalidate>
+        <div class="grid-2">
+          <label class="field"><span>Serviço</span><select id="mn-service" required></select></label>
+          <label class="field"><span>Barbeiro</span><select id="mn-barber" required></select></label>
+          <label class="field"><span>Dia</span><input type="date" id="mn-date" required></label>
+          <label class="field"><span>Horário</span><select id="mn-time" required></select></label>
+          <label class="field"><span>Nome do cliente</span><input type="text" id="mn-name" required minlength="2"></label>
+          <label class="field"><span>Telefone</span><input type="tel" id="mn-phone"></label>
+        </div>
+        <p id="mn-error" class="error" role="alert" hidden></p>
+        <button type="submit" class="btn primary">Criar agendamento</button>
+      </form>
+    </details>
+
+    <h2>Histórico</h2>
+    <p class="muted">Atendimentos concluídos, faltas e cancelamentos mais recentes.</p>
+    <div id="history" class="agenda"></div>
+    <p id="history-empty" class="muted" hidden>Nenhum registro no histórico ainda.</p>
+  </section>
+
+  <!-- ============ CONFIGURAÇÕES ============ -->
+  <section id="view-settings" class="view">
+    <div class="hero">
+      <h1>Configurações</h1>
+      <p>Barbeiros, preços, horários e o WhatsApp da barbearia. Tudo é salvo neste navegador.</p>
+    </div>
+
+    <form id="settings-form" class="card form" novalidate>
+      <h2>Contato</h2>
+      <label class="field">
+        <span>WhatsApp da barbearia (só números, com DDD e código do país)</span>
+        <input type="text" id="st-whatsapp" placeholder="Ex.: 5511999999999" inputmode="numeric">
+        <small class="muted">Usado no botão de confirmação do cliente. Deixe em branco para desativar o botão.</small>
+      </label>
+
+      <h2>Horário de funcionamento</h2>
+      <div class="grid-3">
+        <label class="field"><span>Abertura</span><input type="time" id="st-open" required></label>
+        <label class="field"><span>Fechamento</span><input type="time" id="st-close" required></label>
+        <label class="field"><span>Duração do intervalo (min)</span><input type="number" id="st-slot" min="15" max="120" step="15" required></label>
+      </div>
+      <fieldset class="field">
+        <legend>Dias fechados da semana</legend>
+        <div id="st-closed-weekdays" class="chips"></div>
+      </fieldset>
+      <label class="field">
+        <span>Datas fechadas (uma por linha, AAAA-MM-DD)</span>
+        <textarea id="st-closed-dates" rows="3" placeholder="2026-12-25"></textarea>
+      </label>
+
+      <h2>Barbeiros</h2>
+      <div id="st-barbers" class="list-editor"></div>
+      <div class="inline-add">
+        <input type="text" id="st-barber-new" placeholder="Nome do barbeiro">
+        <button type="button" id="st-barber-add" class="btn ghost">Adicionar barbeiro</button>
+      </div>
+
+      <h2>Serviços e preços</h2>
+      <div id="st-services" class="list-editor"></div>
+      <div class="inline-add">
+        <input type="text" id="st-service-new-name" placeholder="Nome do serviço">
+        <input type="number" id="st-service-new-price" placeholder="Preço (R$)" min="0" step="0.01">
+        <input type="number" id="st-service-new-duration" placeholder="Duração (min)" min="15" step="15">
+        <button type="button" id="st-service-add" class="btn ghost">Adicionar serviço</button>
+      </div>
+
+      <p id="st-error" class="error" role="alert" hidden></p>
+      <button type="submit" class="btn primary big">Salvar configurações</button>
+      <p id="st-saved" class="ok" hidden>Configurações salvas!</p>
+    </form>
+
+    <div class="card danger-zone">
+      <h2>Dados</h2>
+      <p class="muted">Os agendamentos ficam salvos no navegador (localStorage). Exporte uma cópia de segurança ou apague tudo para recomeçar.</p>
+      <div class="actions">
+        <button type="button" id="data-export" class="btn ghost">Exportar dados (JSON)</button>
+        <button type="button" id="data-reset" class="btn danger">Apagar todos os dados</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap footer muted">Barbearia Carli — sistema de agendamento (MVP: agendamento + painel). Dados salvos localmente no navegador.</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
