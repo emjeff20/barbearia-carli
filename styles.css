@@ -257,7 +257,9 @@ h2 { font-size: 19px; margin: 0 0 4px; }
 }
 .price-card small { color: var(--muted); font-size: 13px; }
 .price-card button { margin-top: 14px; width: 100%; }
-.price-card.popular { border-color: var(--gold); background: linear-gradient(180deg, rgba(227, 172, 63, 0.1), var(--bg-soft)); }
+/* "Mais escolhido" é só o selo em cima: o card fica igual aos outros.
+   A borda dourada é só do serviço escolhido (ver .selected abaixo). */
+.price-card.popular { border-color: var(--line); background: var(--bg-soft); }
 .price-card.popular::before {
   content: "Mais escolhido";
   position: absolute; top: -11px; right: 12px;
