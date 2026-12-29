@@ -1,8 +1,8 @@
-# Barbearia Carli — Sistema de agendamento
+# Casa Nostra Barbearia — Sistema de agendamento
 
-Sistema web da **Barbearia Carli**: agendamento online para o cliente e painel de gestão para a barbearia. Site estático, sem servidor e sem banco de dados — os dados ficam salvos no navegador (localStorage).
+Sistema web da **Casa Nostra Barbearia**: agendamento online para o cliente e painel de gestão para a barbearia. Site estático, sem servidor e sem banco de dados — os dados ficam salvos no navegador (localStorage).
 
-Inspirado no site de referência enviado pelo Jefferson: https://starlit-choux-f4bd3a.netlify.app ("Barbearia Carli | Agende seu horário").
+Inspirado no site de referência enviado pelo Jefferson: https://starlit-choux-f4bd3a.netlify.app (originalmente "Barbearia Carli | Agende seu horário").
 
 ## O que o sistema faz (MVP — itens 1 e 2)
 
@@ -49,7 +49,10 @@ Os agendamentos de exemplo (Carlos, Rafael e João Pedro, no dia de hoje) aparec
 | `index.html` | Estrutura das três telas: Agendar, Painel e Configurações |
 | `styles.css` | Visual da barbearia (tema escuro) |
 | `app.js` | Toda a lógica: agenda, conflitos de horário, painel e configurações |
+| `logo.jpg` | Logo da barbearia (imagem enviada pelo Jefferson) |
 | `README.md` | Este arquivo |
+
+> Nota: a logo também está embutida em `styles.css` (variável `--logo-img`) e o favicon em `index.html`, porque o conector do GitHub não envia arquivos binários — o `logo.jpg` fica no projeto local e pode ser enviado ao repositório depois com `git push`.
 
 ## Publicar online
 

@@ -1,4 +1,4 @@
-/* Barbearia Carli — agendamento + painel (MVP)
+/* Casa Nostra Barbearia — agendamento + painel (MVP)
    Persistência: localStorage, chave "barbearia-carli-v1".
    Site estático: sem servidor, sem banco. */
 "use strict";
@@ -48,7 +48,7 @@ function escapeHtml(s) {
 function defaultState() {
   return {
     settings: {
-      shopName: "Barbearia Carli",
+      shopName: "Casa Nostra Barbearia",
       whatsapp: "", // só números, ex.: 5511999999999
       openHour: "09:00",
       closeHour: "19:00",
@@ -338,7 +338,7 @@ function whatsappLink(booking) {
   if (!number) return "";
   const svc = serviceById(booking.serviceId);
   const barb = barberById(booking.barberId);
-  const text = "Olá! Quero confirmar meu horário na Barbearia Carli: " +
+  const text = "Olá! Quero confirmar meu horário na Casa Nostra Barbearia: " +
     (svc ? svc.name : "") + " com " + (barb ? barb.name : "") +
     ", dia " + fmtDate(booking.date) + " às " + booking.time +
     ". — " + booking.client;
