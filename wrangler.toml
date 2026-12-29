@@ -1,0 +1,5 @@
+name = "barbearia-carli"
+compatibility_date = "2026-12-29"
+
+[assets]
+directory = "."
