@@ -22,6 +22,7 @@ Inspirado no site de referência enviado pelo Jefferson: https://starlit-choux-f
 ### Configurações
 - Número de WhatsApp da barbearia (usado no botão de confirmação).
 - Barbeiros: adicionar, renomear, ativar/desativar e excluir.
+  - **Foto do barbeiro**: em Configurações → Barbeiros, toque em **Foto** e escolha uma imagem do aparelho. A foto é cortada em quadrado, reduzida para no máximo 256px e salva na hora (não precisa clicar em "Salvar configurações"); ela aparece redonda na escolha do barbeiro (passo 2) e no painel. **Remover foto** volta a mostrar as iniciais. Sem foto, o barbeiro continua com as iniciais do nome.
 - Serviços e preços: nome, preço e duração de cada serviço.
 - Horário de funcionamento: abertura, fechamento e duração do intervalo.
 - Dias fechados da semana e datas fechadas específicas.

@@ -221,6 +221,16 @@ function markSelectedPriceCard(serviceId) {
   });
 }
 /* Chips de barbeiro: atalho visual que espelha o select #bk-barber. */
+function barberInitials(b) {
+  if (!b || b.id === "any") return "✦";
+  return b.name.split(" ").map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
+}
+function barberAvatarHtml(b) {
+  if (b && b.photo) {
+    return '<span class="chip-avatar"><img src="' + escapeHtml(b.photo) + '" alt="" class="chip-avatar-img"></span>';
+  }
+  return '<span class="chip-avatar" aria-hidden="true">' + escapeHtml(barberInitials(b)) + '</span>';
+}
 function renderBarberChips() {
   const box = $("bk-barber-chips");
   if (!box) return;
@@ -231,8 +241,7 @@ function renderBarberChips() {
     chip.type = "button";
     chip.className = "chip";
     chip.dataset.barber = b.id;
-    const initials = b.id === "any" ? "✦" : b.name.split(" ").map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
-    chip.innerHTML = '<span class="chip-avatar" aria-hidden="true">' + escapeHtml(initials) + '</span>' + escapeHtml(b.name);
+    chip.innerHTML = barberAvatarHtml(b) + escapeHtml(b.name);
     chip.addEventListener("click", function () {
       $("bk-barber").value = b.id;
       updateBarberChips();
@@ -408,13 +417,16 @@ function bookingRow(b) {
   const barb = barberById(b.barberId);
   const div = document.createElement("div");
   div.className = "booking-row";
+  const photoHtml = (barb && barb.photo)
+    ? '<img class="who-photo" src="' + escapeHtml(barb.photo) + '" alt="Foto de ' + escapeHtml(barb.name) + '">'
+    : "";
   div.innerHTML =
     '<div class="time">' + escapeHtml(b.time) + '</div>' +
-    '<div class="who"><strong>' + escapeHtml(b.client) +
+    '<div class="who">' + photoHtml + '<div class="who-text"><strong>' + escapeHtml(b.client) +
     '<span class="badge ' + b.status + '">' + STATUS_LABEL[b.status] + '</span></strong>' +
     '<small>' + escapeHtml(svc ? svc.name : "") + ' · ' + escapeHtml(barb ? barb.name : "") +
     ' · ' + fmtBRL(svc ? svc.price : 0) +
-    (b.phone ? ' · ' + escapeHtml(b.phone) : '') + '</small></div>';
+    (b.phone ? ' · ' + escapeHtml(b.phone) : '') + '</small></div></div>';
   const actions = document.createElement("div");
   actions.className = "row-actions";
   function addBtn(label, cls, fn) {
@@ -573,6 +585,99 @@ function initPanel() {
   renderPanel();
 }
 
+/* ---------- foto do barbeiro ---------- */
+/* A foto é opcional (campo `photo`, data URL JPEG quadrado, no máximo 256px).
+   Barbeiros antigos, sem foto, continuam mostrando as iniciais. */
+const BARBER_PHOTO_MAX_URL = 1000000; // data URL final: recusa se passar de ~1 MB
+const BARBER_PHOTO_TOO_BIG_URL = 250000; // acima disso, tenta uma versão menor
+
+function showSettingsError(msg) {
+  const err = $("st-error");
+  err.textContent = msg;
+  err.hidden = false;
+}
+/* Recolhe os nomes/ativos digitados nas linhas de barbeiro antes de qualquer
+   ação que redesenhe as configurações (foto, excluir), para não perder o que
+   ainda não foi salvo com "Salvar configurações". */
+function collectBarberEdits() {
+  document.querySelectorAll("[data-barber-name]").forEach(function (input) {
+    const b = barberById(input.dataset.barberName);
+    if (b) b.name = input.value.trim() || b.name;
+  });
+  document.querySelectorAll("[data-barber-active]").forEach(function (input) {
+    const b = barberById(input.dataset.barberActive);
+    if (b) b.active = input.checked;
+  });
+}
+function cropPhotoToDataUrl(img, side, size, quality) {
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  const sx = (img.naturalWidth - side) / 2;
+  const sy = (img.naturalHeight - side) / 2;
+  ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+  return canvas.toDataURL("image/jpeg", quality);
+}
+function downscalePhotoDataUrl(dataUrl, done) {
+  let img;
+  try { img = new Image(); } catch (e) { done(dataUrl); return; }
+  let finished = false;
+  function finish(result) { if (!finished) { finished = true; done(result); } }
+  // Se a imagem não decodificar (ambiente sem suporte), usa a original —
+  // o tamanho final ainda é verificado em handleBarberPhotoFile.
+  setTimeout(function () { finish(dataUrl); }, 5000);
+  img.onload = function () {
+    try {
+      const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+      if (!side) { finish(dataUrl); return; }
+      let out = cropPhotoToDataUrl(img, side, 256, 0.8);
+      if (!out) { finish(dataUrl); return; }
+      if (out.length > BARBER_PHOTO_TOO_BIG_URL) {
+        out = cropPhotoToDataUrl(img, side, 192, 0.7) || out;
+      }
+      finish(out);
+    } catch (e) { finish(dataUrl); }
+  };
+  img.onerror = function () { finish(dataUrl); };
+  img.src = dataUrl;
+}
+function handleBarberPhotoFile(barberId, file) {
+  const b = barberById(barberId);
+  if (!b) return;
+  if (!file) return; // usuário cancelou a escolha
+  if (!file.type || file.type.indexOf("image/") !== 0) {
+    showSettingsError("Escolha um arquivo de imagem (JPG ou PNG) para a foto do barbeiro.");
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    showSettingsError("Essa foto é muito grande (mais de 10 MB). Escolha uma foto menor.");
+    return;
+  }
+  const reader = new FileReader();
+  reader.onerror = function () { showSettingsError("Não consegui ler essa foto. Tente outra imagem."); };
+  reader.onload = function () {
+    downscalePhotoDataUrl(String(reader.result), function (photoUrl) {
+      if (!photoUrl || photoUrl.length > BARBER_PHOTO_MAX_URL) {
+        showSettingsError("Essa foto ficou muito grande para salvar. Escolha uma foto menor.");
+        return;
+      }
+      collectBarberEdits();
+      b.photo = photoUrl;
+      try { saveState(state); } catch (e) {
+        delete b.photo;
+        showSettingsError("Não consegui salvar a foto (espaço cheio). Tente uma foto menor.");
+        return;
+      }
+      $("st-error").hidden = true;
+      renderSettings();
+      refreshBookingForms();
+    });
+  };
+  reader.readAsDataURL(file);
+}
+
 /* ---------- configurações ---------- */
 function renderSettings() {
   const s = state.settings;
@@ -594,11 +699,33 @@ function renderSettings() {
   s.barbers.forEach(function (b) {
     const row = document.createElement("div");
     row.className = "editor-row";
+    const thumb = b.photo
+      ? '<img src="' + escapeHtml(b.photo) + '" alt="">'
+      : escapeHtml(barberInitials(b));
     row.innerHTML =
+      '<span class="barber-photo-thumb" aria-hidden="true">' + thumb + '</span>' +
       '<input type="text" value="' + escapeHtml(b.name) + '" data-barber-name="' + b.id + '" aria-label="Nome do barbeiro">' +
+      '<label class="btn small ghost barber-photo-btn">Foto<input type="file" class="barber-photo-input" accept="image/*" data-barber-photo="' + b.id + '" aria-label="Foto do barbeiro ' + escapeHtml(b.name) + '"></label>' +
+      (b.photo ? '<button type="button" class="btn small ghost" data-barber-photo-del="' + b.id + '">Remover foto</button>' : "") +
       '<label><input type="checkbox" data-barber-active="' + b.id + '"' + (b.active ? " checked" : "") + '> Ativo</label>' +
       '<button type="button" class="btn small danger" data-barber-del="' + b.id + '">Excluir</button>';
     barbersEl.appendChild(row);
+  });
+  barbersEl.querySelectorAll("[data-barber-photo]").forEach(function (input) {
+    input.addEventListener("change", function () {
+      handleBarberPhotoFile(input.dataset.barberPhoto, input.files && input.files[0]);
+      input.value = ""; // permite escolher a mesma foto de novo
+    });
+  });
+  barbersEl.querySelectorAll("[data-barber-photo-del]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const b = barberById(btn.dataset.barberPhotoDel);
+      if (!b) return;
+      collectBarberEdits();
+      delete b.photo;
+      saveState(state);
+      renderSettings(); refreshBookingForms();
+    });
   });
   barbersEl.querySelectorAll("[data-barber-del]").forEach(function (btn) {
     btn.addEventListener("click", function () {
@@ -683,15 +810,8 @@ $("settings-form").addEventListener("submit", function (e) {
   if ($("st-whatsapp").value.trim() && whatsapp.length < 10) {
     err.textContent = "Informe o WhatsApp com DDD (só números)."; err.hidden = false; return;
   }
-  // barbeiros
-  document.querySelectorAll("[data-barber-name]").forEach(function (input) {
-    const b = barberById(input.dataset.barberName);
-    if (b) b.name = input.value.trim() || b.name;
-  });
-  document.querySelectorAll("[data-barber-active]").forEach(function (input) {
-    const b = barberById(input.dataset.barberActive);
-    if (b) b.active = input.checked;
-  });
+  // barbeiros (nome e ativo; a foto é salva na hora da escolha)
+  collectBarberEdits();
   // serviços
   document.querySelectorAll("[data-service-name]").forEach(function (input) {
     const svc = serviceById(input.dataset.serviceName);
