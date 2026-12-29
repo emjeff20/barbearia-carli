@@ -68,7 +68,11 @@
                 <p>Prefere alguém específico ou tanto faz? Você pode deixar com o primeiro livre.</p>
               </div>
             </div>
-            <div id="bk-barber-chips" class="chips barber-chips" role="group" aria-label="Barbeiros"></div>
+            <div class="barber-carousel">
+              <button type="button" class="carousel-arrow" id="bk-barber-prev" aria-label="Ver barbeiros anteriores">‹</button>
+              <div id="bk-barber-chips" class="chips barber-chips barber-carousel-track" role="group" aria-label="Barbeiros"></div>
+              <button type="button" class="carousel-arrow" id="bk-barber-next" aria-label="Ver próximos barbeiros">›</button>
+            </div>
             <label class="field">
               <span>Barbeiro selecionado</span>
               <select id="bk-barber" required></select>

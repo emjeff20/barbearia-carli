@@ -220,7 +220,8 @@ function markSelectedPriceCard(serviceId) {
     card.classList.toggle("selected", card.dataset.cardService === serviceId);
   });
 }
-/* Chips de barbeiro: atalho visual que espelha o select #bk-barber. */
+/* Chips de barbeiro: atalho visual que espelha o select #bk-barber.
+   No carrossel, cada barbeiro é um card com a foto grande em destaque. */
 function barberInitials(b) {
   if (!b || b.id === "any") return "✦";
   return b.name.split(" ").map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
@@ -230,6 +231,51 @@ function barberAvatarHtml(b) {
     return '<span class="chip-avatar"><img src="' + escapeHtml(b.photo) + '" alt="" class="chip-avatar-img"></span>';
   }
   return '<span class="chip-avatar" aria-hidden="true">' + escapeHtml(barberInitials(b)) + '</span>';
+}
+/* Carrossel de barbeiros: as setas rolam a lista e desativam nas pontas.
+   Teclado: setas ← → movem o foco entre os cards; Enter/Espaço seleciona. */
+let barberCarouselBound = false;
+function barberCarouselTrack() { return $("bk-barber-chips"); }
+function barberCarouselStep() {
+  const track = barberCarouselTrack();
+  const first = track ? track.querySelector(".chip") : null;
+  const w = first ? first.offsetWidth : 0;
+  return (w || 136) + 12;
+}
+function updateCarouselArrows() {
+  const track = barberCarouselTrack();
+  const prev = $("bk-barber-prev");
+  const next = $("bk-barber-next");
+  if (!track || !prev || !next) return;
+  const max = track.scrollWidth - track.clientWidth;
+  prev.disabled = track.scrollLeft <= 4;
+  next.disabled = track.scrollLeft >= max - 4;
+}
+function bindBarberCarousel() {
+  if (barberCarouselBound) return;
+  barberCarouselBound = true;
+  const track = barberCarouselTrack();
+  const prev = $("bk-barber-prev");
+  const next = $("bk-barber-next");
+  if (!track || !prev || !next) return;
+  prev.addEventListener("click", function () {
+    if (typeof track.scrollBy === "function") track.scrollBy({ left: -barberCarouselStep(), behavior: "smooth" });
+  });
+  next.addEventListener("click", function () {
+    if (typeof track.scrollBy === "function") track.scrollBy({ left: barberCarouselStep(), behavior: "smooth" });
+  });
+  track.addEventListener("scroll", updateCarouselArrows, { passive: true });
+  window.addEventListener("resize", updateCarouselArrows);
+  track.addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const chips = Array.from(track.querySelectorAll(".chip"));
+    const idx = chips.indexOf(document.activeElement);
+    if (idx === -1) return;
+    e.preventDefault();
+    const target = chips[idx + (e.key === "ArrowRight" ? 1 : -1)];
+    if (target) target.focus();
+  });
+  updateCarouselArrows();
 }
 function renderBarberChips() {
   const box = $("bk-barber-chips");
@@ -241,21 +287,29 @@ function renderBarberChips() {
     chip.type = "button";
     chip.className = "chip";
     chip.dataset.barber = b.id;
+    chip.setAttribute("aria-pressed", "false");
     chip.innerHTML = barberAvatarHtml(b) + escapeHtml(b.name);
     chip.addEventListener("click", function () {
       $("bk-barber").value = b.id;
       updateBarberChips();
       refreshSlots();
+      if (typeof chip.scrollIntoView === "function") {
+        chip.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+      }
     });
     box.appendChild(chip);
   });
+  bindBarberCarousel();
   updateBarberChips();
 }
 function updateBarberChips() {
   const current = $("bk-barber").value;
   document.querySelectorAll("#bk-barber-chips .chip").forEach(function (chip) {
-    chip.classList.toggle("selected", chip.dataset.barber === current);
+    const on = chip.dataset.barber === current;
+    chip.classList.toggle("selected", on);
+    chip.setAttribute("aria-pressed", on ? "true" : "false");
   });
+  updateCarouselArrows();
 }
 /* Resumo do agendamento: sempre visível ao lado do formulário. */
 function updateSummary() {

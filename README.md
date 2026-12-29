@@ -8,7 +8,7 @@ Inspirado no site de referência enviado pelo Jefferson: https://starlit-choux-f
 
 ### 1. Agendamento (cliente)
 - Escolhe o serviço: **Corte R$ 40**, **Barba R$ 35** ou **Corte e barba R$ 70**.
-- Escolhe o barbeiro (ou "Qualquer barbeiro", que usa o primeiro livre).
+- Escolhe o barbeiro (ou "Qualquer barbeiro", que usa o primeiro livre) num **carrossel horizontal** com a foto grande de cada barbeiro (setas ‹ › no computador, arraste/toque no celular; funciona também com o teclado).
 - Escolhe o dia e o horário. Horários já ocupados aparecem riscados e não podem ser selecionados — não dá para agendar dois clientes no mesmo horário com o mesmo barbeiro.
 - Informa nome e WhatsApp e reserva. Aparece a confirmação **"Horário reservado!"** com o resumo e o botão **"Enviar confirmação pelo WhatsApp"**, que abre o WhatsApp da barbearia com a mensagem pronta.
 
