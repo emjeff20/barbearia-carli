@@ -50,10 +50,12 @@ Os agendamentos de exemplo (Carlos, Rafael e João Pedro, no dia de hoje) aparec
 | `styles.css` | Visual da barbearia (tema escuro) |
 | `app.js` | Toda a lógica: agenda, conflitos de horário, painel e configurações |
 | `logo.jpg` | Logo da barbearia (imagem enviada pelo Jefferson) |
-| `logo-crop.jpg` | Logo recortada ao emblema, usada no cabeçalho e no hero (só a logo, sem nome escrito) |
+| `logo-crop.jpg` | Logo recortada ao emblema, usada no cabeçalho e na seção "A casa" (só a logo, sem nome escrito) |
+| `logo-hero.jpg` | Logo do hero com os pretos zerados, para sumir sobre a foto de fundo (blend screen) |
+| `hero-bg.jpg` | Foto de fundo do hero: interior de barbearia premium (foto de https://www.perfectfade.co.uk/, arquivo `assets/hero-interior-B7p7EyYx.jpg`) |
 | `README.md` | Este arquivo |
 
-> Nota: a logo também está embutida em `styles.css` (variável `--logo-img`, e a versão recortada em `--logo-img-crop`) e o favicon em `index.html`, porque o conector do GitHub não envia arquivos binários — `logo.jpg` e `logo-crop.jpg` ficam no projeto local e podem ser enviados ao repositório depois com `git push`.
+> Nota: a logo e a foto de fundo também estão embutidas em `styles.css` (variáveis `--logo-img`, `--logo-img-crop`, `--logo-img-hero` e `--hero-bg`) e o favicon em `index.html`, porque o conector do GitHub não envia arquivos binários — `logo.jpg`, `logo-crop.jpg`, `logo-hero.jpg` e `hero-bg.jpg` ficam no projeto local e podem ser enviados ao repositório depois com `git push`.
 
 ## Publicar online
 
