@@ -199,7 +199,8 @@ function showView(name) {
 /* ---------- booking (cliente) ---------- */
 function renderPrices() {
   $("price-list").innerHTML = state.settings.services.map(function (s) {
-    return '<div class="price-card"><strong>' + escapeHtml(s.name) + '</strong>' +
+    return '<div class="price-card' + (s.id === "corte-barba" ? " popular" : "") + '"' +
+      ' data-card-service="' + s.id + '"><strong>' + escapeHtml(s.name) + '</strong>' +
       '<span class="price">' + fmtBRL(s.price) + '</span><br>' +
       '<small>' + s.duration + ' min</small>' +
       '<button type="button" class="btn ghost" data-service="' + s.id + '">Agendar este</button></div>';
@@ -207,10 +208,68 @@ function renderPrices() {
   document.querySelectorAll("#price-list [data-service]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       $("bk-service").value = btn.dataset.service;
+      markSelectedPriceCard(btn.dataset.service);
       refreshSlots();
       scrollToEl($("booking-form"));
     });
   });
+  markSelectedPriceCard($("bk-service").value);
+}
+function markSelectedPriceCard(serviceId) {
+  document.querySelectorAll("#price-list .price-card").forEach(function (card) {
+    card.classList.toggle("selected", card.dataset.cardService === serviceId);
+  });
+}
+/* Chips de barbeiro: atalho visual que espelha o select #bk-barber. */
+function renderBarberChips() {
+  const box = $("bk-barber-chips");
+  if (!box) return;
+  const chips = [{ id: "any", name: "Qualquer barbeiro" }].concat(activeBarbers());
+  box.innerHTML = "";
+  chips.forEach(function (b) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.dataset.barber = b.id;
+    const initials = b.id === "any" ? "✦" : b.name.split(" ").map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
+    chip.innerHTML = '<span class="chip-avatar" aria-hidden="true">' + escapeHtml(initials) + '</span>' + escapeHtml(b.name);
+    chip.addEventListener("click", function () {
+      $("bk-barber").value = b.id;
+      updateBarberChips();
+      refreshSlots();
+    });
+    box.appendChild(chip);
+  });
+  updateBarberChips();
+}
+function updateBarberChips() {
+  const current = $("bk-barber").value;
+  document.querySelectorAll("#bk-barber-chips .chip").forEach(function (chip) {
+    chip.classList.toggle("selected", chip.dataset.barber === current);
+  });
+}
+/* Resumo do agendamento: sempre visível ao lado do formulário. */
+function updateSummary() {
+  const svc = serviceById($("bk-service").value);
+  const barberId = $("bk-barber").value;
+  const barb = barberId === "any" ? null : barberById(barberId);
+  const dateStr = $("bk-date").value;
+  $("bk-sum-service").textContent = svc ? svc.name + " · " + svc.duration + " min" : "—";
+  $("bk-sum-barber").textContent = barb ? barb.name : (barberId === "any" ? "Qualquer barbeiro" : "—");
+  $("bk-sum-date").textContent = dateStr ? fmtDate(dateStr) : "—";
+  $("bk-sum-time").textContent = selectedSlot || "—";
+  $("bk-sum-price").textContent = svc ? fmtBRL(svc.price) : "R$ 0,00";
+  const line = $("bk-summary-line");
+  if (line) {
+    if (svc && selectedSlot) {
+      line.textContent = "Resumo: " + svc.name + " com " + (barb ? barb.name : "primeiro barbeiro livre") +
+        ", " + fmtDate(dateStr) + " às " + selectedSlot + " — total " + fmtBRL(svc.price) + ".";
+    } else if (svc) {
+      line.textContent = "Resumo: " + svc.name + " — " + fmtBRL(svc.price) + ". Escolha o dia e o horário para concluir.";
+    } else {
+      line.textContent = "";
+    }
+  }
 }
 function fillServiceSelect(select, services) {
   select.innerHTML = services.map(function (s) {
@@ -228,6 +287,7 @@ function fillBarberSelect(select, includeAny) {
 function initBookingForm() {
   fillServiceSelect($("bk-service"), state.settings.services);
   fillBarberSelect($("bk-barber"), true);
+  renderBarberChips();
   $("bk-date").min = todayStr();
   $("bk-date").value = todayStr();
   ["bk-service", "bk-barber", "bk-date"].forEach(function (id) {
@@ -242,14 +302,15 @@ function refreshSlots() {
   const dateStr = $("bk-date").value;
   const serviceId = $("bk-service").value;
   const barberId = $("bk-barber").value;
-  if (!dateStr || !serviceId) { slotsEl.innerHTML = ""; hint.textContent = "Escolha o serviço, o barbeiro e o dia para ver os horários livres."; return; }
+  if (!dateStr || !serviceId) { slotsEl.innerHTML = ""; hint.textContent = "Escolha o serviço, o barbeiro e o dia para ver os horários livres."; updateSummary(); return; }
   if (isClosedDay(dateStr)) {
     slotsEl.innerHTML = "";
     hint.textContent = "A barbearia está fechada neste dia. Escolha outra data.";
+    updateSummary();
     return;
   }
   const slots = slotList(dateStr, serviceId, barberId, null);
-  if (!slots.length) { slotsEl.innerHTML = ""; hint.textContent = "Sem horários neste dia."; return; }
+  if (!slots.length) { slotsEl.innerHTML = ""; hint.textContent = "Sem horários neste dia."; updateSummary(); return; }
   hint.textContent = "Horários riscados já estão ocupados.";
   slotsEl.innerHTML = "";
   slots.forEach(function (s) {
@@ -263,9 +324,13 @@ function refreshSlots() {
       btn.classList.add("selected");
       selectedSlot = s.time;
       $("bk-error").hidden = true;
+      updateSummary();
     });
     slotsEl.appendChild(btn);
   });
+  updateBarberChips();
+  markSelectedPriceCard(serviceId);
+  updateSummary();
 }
 
 function whatsappLink(booking) {
@@ -578,6 +643,7 @@ function refreshBookingForms() {
   const barbVal = $("bk-barber").value;
   fillBarberSelect($("bk-barber"), true);
   if (barbVal === "any" || barberById(barbVal)) $("bk-barber").value = barbVal;
+  renderBarberChips();
   fillServiceSelect($("mn-service"), state.settings.services);
   fillBarberSelect($("mn-barber"), false);
   refreshSlots();
