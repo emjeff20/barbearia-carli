@@ -50,9 +50,10 @@ Os agendamentos de exemplo (Carlos, Rafael e João Pedro, no dia de hoje) aparec
 | `styles.css` | Visual da barbearia (tema escuro) |
 | `app.js` | Toda a lógica: agenda, conflitos de horário, painel e configurações |
 | `logo.jpg` | Logo da barbearia (imagem enviada pelo Jefferson) |
+| `logo-crop.jpg` | Logo recortada ao emblema, usada no cabeçalho e no hero (só a logo, sem nome escrito) |
 | `README.md` | Este arquivo |
 
-> Nota: a logo também está embutida em `styles.css` (variável `--logo-img`) e o favicon em `index.html`, porque o conector do GitHub não envia arquivos binários — o `logo.jpg` fica no projeto local e pode ser enviado ao repositório depois com `git push`.
+> Nota: a logo também está embutida em `styles.css` (variável `--logo-img`, e a versão recortada em `--logo-img-crop`) e o favicon em `index.html`, porque o conector do GitHub não envia arquivos binários — `logo.jpg` e `logo-crop.jpg` ficam no projeto local e podem ser enviados ao repositório depois com `git push`.
 
 ## Publicar online
 
