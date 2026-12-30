@@ -350,7 +350,11 @@ input[type="date"], input[type="time"] { min-height: 48px; }
   border-color: var(--gold);
   font-weight: 700;
 }
-/* ---------- carrossel de barbeiros ---------- */
+/* ---------- barbeiro de folga ---------- */
+.chip.unavailable { opacity: 0.55; cursor: not-allowed; }
+.chip-tag { font-size: 11px; font-weight: 700; color: var(--gold-2); background: rgba(242, 193, 78, 0.12); border: 1px solid rgba(242, 193, 78, 0.25); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+/* ---------- almoço do barbeiro (Configurações) ---------- */
+.lunch-field input[type="time"] { flex: 0 0 92px; min-width: 0; }
 .barber-carousel { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
 .barber-carousel-track {
   flex: 1; min-width: 0;

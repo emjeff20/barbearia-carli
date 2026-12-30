@@ -64,9 +64,9 @@ function defaultState() {
       goalEnabled: false, // meta do dia: desligada até o barbeiro ligar nas configurações
       goalValue: 300, // meta de faturamento por dia (R$)
       barbers: [
-        { id: "carli", name: "Carli", active: true },
-        { id: "diego", name: "Diego", active: true },
-        { id: "rafael", name: "Rafael", active: true }
+        { id: "carli", name: "Carli", active: true, lunchStart: "", lunchEnd: "", onLeave: false },
+        { id: "diego", name: "Diego", active: true, lunchStart: "", lunchEnd: "", onLeave: false },
+        { id: "rafael", name: "Rafael", active: true, lunchStart: "", lunchEnd: "", onLeave: false }
       ],
       services: [
         { id: "corte", name: "Corte", price: 40, duration: 30 },
@@ -312,8 +312,14 @@ function overlaps(aStart, aEnd, bStart, bEnd) {
   return timeToMin(aStart) < timeToMin(bEnd) && timeToMin(bStart) < timeToMin(aEnd);
 }
 function isSlotFree(dateStr, barberId, start, duration, ignoreId) {
+  const barber = barberById(barberId);
+  if (barber && barber.onLeave) return false; // barbeiro de folga
   const end = addMin(start, duration);
   if (timeToMin(end) > timeToMin(state.settings.closeHour)) return false;
+  // horário de almoço do barbeiro
+  if (barber && barber.lunchStart && barber.lunchEnd && timeToMin(barber.lunchEnd) > timeToMin(barber.lunchStart)) {
+    if (overlaps(start, end, barber.lunchStart, barber.lunchEnd)) return false;
+  }
   return !activeBookingsFor(dateStr, barberId).some(function (b) {
     if (ignoreId && b.id === ignoreId) return false;
     const svc = serviceById(b.serviceId);
@@ -639,7 +645,14 @@ function renderBarberChips() {
     chip.className = "chip";
     chip.dataset.barber = b.id;
     chip.setAttribute("aria-pressed", "false");
-    chip.innerHTML = barberAvatarHtml(b) + escapeHtml(b.name);
+    const onLeave = b.id !== "any" && b.onLeave;
+    if (onLeave) {
+      chip.classList.add("unavailable");
+      chip.disabled = true;
+      chip.innerHTML = barberAvatarHtml(b) + escapeHtml(b.name) + ' <span class="chip-tag">De folga</span>';
+    } else {
+      chip.innerHTML = barberAvatarHtml(b) + escapeHtml(b.name);
+    }
     chip.addEventListener("click", function () {
       $("bk-barber").value = b.id;
       updateBarberChips();
@@ -1122,6 +1135,18 @@ function collectBarberEdits() {
     const b = barberById(input.dataset.barberActive);
     if (b) b.active = input.checked;
   });
+  document.querySelectorAll("[data-barber-lunch-start]").forEach(function (input) {
+    const b = barberById(input.dataset.barberLunchStart);
+    if (b) b.lunchStart = input.value || "";
+  });
+  document.querySelectorAll("[data-barber-lunch-end]").forEach(function (input) {
+    const b = barberById(input.dataset.barberLunchEnd);
+    if (b) b.lunchEnd = input.value || "";
+  });
+  document.querySelectorAll("[data-barber-leave]").forEach(function (input) {
+    const b = barberById(input.dataset.barberLeave);
+    if (b) b.onLeave = input.checked;
+  });
 }
 function cropPhotoToDataUrl(img, side, size, quality) {
   const canvas = document.createElement("canvas");
@@ -1226,6 +1251,8 @@ function renderSettings() {
       '<label class="btn small ghost barber-photo-btn">Foto<input type="file" class="barber-photo-input" accept="image/*" data-barber-photo="' + b.id + '" aria-label="Foto do barbeiro ' + escapeHtml(b.name) + '"></label>' +
       (b.photo ? '<button type="button" class="btn small ghost" data-barber-photo-del="' + b.id + '">Remover foto</button>' : "") +
       '<label><input type="checkbox" data-barber-active="' + b.id + '"' + (b.active ? " checked" : "") + '> Ativo</label>' +
+      '<label class="lunch-field">Almoço <input type="time" value="' + escapeHtml(b.lunchStart || "") + '" data-barber-lunch-start="' + b.id + '" aria-label="Início do almoço de ' + escapeHtml(b.name) + '"> às <input type="time" value="' + escapeHtml(b.lunchEnd || "") + '" data-barber-lunch-end="' + b.id + '" aria-label="Fim do almoço de ' + escapeHtml(b.name) + '"></label>' +
+      '<label><input type="checkbox" data-barber-leave="' + b.id + '"' + (b.onLeave ? " checked" : "") + '> De folga</label>' +
       '<button type="button" class="btn small danger" data-barber-del="' + b.id + '">Excluir</button>';
     barbersEl.appendChild(row);
   });
@@ -1338,6 +1365,15 @@ on("settings-form", "submit", function (e) {
   }
   // barbeiros (nome e ativo; a foto é salva na hora da escolha)
   collectBarberEdits();
+  // almoço: início e fim juntos, com o fim depois do início
+  const badLunch = state.settings.barbers.find(function (b) {
+    if (!b.lunchStart && !b.lunchEnd) return false;
+    return !b.lunchStart || !b.lunchEnd || timeToMin(b.lunchEnd) <= timeToMin(b.lunchStart);
+  });
+  if (badLunch) {
+    err.textContent = "O almoço de " + badLunch.name + " precisa de início e fim, com o fim depois do início.";
+    err.hidden = false; return;
+  }
   // serviços
   document.querySelectorAll("[data-service-name]").forEach(function (input) {
     const svc = serviceById(input.dataset.serviceName);
