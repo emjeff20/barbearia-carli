@@ -652,3 +652,13 @@ details.card summary:hover { color: var(--gold-2); }
   .barber-chips .chip { flex-basis: 118px; padding: 14px 8px 12px; }
   .barber-chips .chip-avatar { width: 96px; height: 96px; font-size: 34px; }
 }
+
+/* ---------- login do cliente ---------- */
+.login-card { max-width: 480px; margin: 0 auto; }
+.login-card .btn.big { width: 100%; }
+.user-area { display: flex; align-items: center; gap: 10px; }
+.user-area span { color: var(--text); font-weight: 600; white-space: nowrap; }
+.linklike { background: none; border: 0; color: var(--gold); cursor: pointer; font: inherit; text-decoration: underline; padding: 0; }
+@media (max-width: 640px) {
+  .user-area span { display: none; }
+}

@@ -77,7 +77,8 @@ function defaultState() {
         { id: "progressiva", name: "Progressiva masculina", price: 100, duration: 90 }
       ]
     },
-    bookings: []
+    bookings: [],
+    accounts: [] // contas do cliente: { name, phone (só números), password }
   };
 }
 
@@ -120,7 +121,8 @@ function normalizeState(s) {
   });
   if (!Array.isArray(settings.closedWeekdays)) settings.closedWeekdays = d.settings.closedWeekdays;
   if (!Array.isArray(settings.closedDates)) settings.closedDates = [];
-  return { settings: settings, bookings: Array.isArray(s.bookings) ? s.bookings : [] };
+  if (!Array.isArray(s.accounts)) s.accounts = [];
+  return { settings: settings, bookings: Array.isArray(s.bookings) ? s.bookings : [], accounts: s.accounts };
 }
 function parseStored(raw) {
   if (raw == null || raw === "") return { status: "empty", state: null };
@@ -362,6 +364,124 @@ document.querySelectorAll(".tab").forEach(function (btn) {
 });
 function showView(name) {
   document.querySelector('.tab[data-view="' + name + '"]').click();
+}
+
+/* ---------- login do cliente ---------- */
+/* Por enquanto não há banco de dados online: as contas ficam salvas no
+   navegador (junto com os agendamentos) e o login de teste é "cliente" /
+   "123456". Quando chegar o banco na nuvem, as contas passam para lá. */
+const SESSION_KEY = "barbearia-carli-session";
+const DEMO_ACCOUNT = { login: "cliente", password: "123456", name: "Cliente" };
+
+function getSession() {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    return s && s.name ? s : null;
+  } catch (e) { return null; }
+}
+function setSession(session) {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch (e) {}
+}
+function clearSession() {
+  try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+}
+function onlyDigits(v) { return String(v || "").replace(/\D/g, ""); }
+function findAccount(login) {
+  const digits = onlyDigits(login);
+  return (state.accounts || []).find(function (a) { return a.phone === digits; });
+}
+function showLoginView() {
+  const loginView = $("view-login");
+  if (!loginView) return;
+  document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });
+  loginView.classList.add("active");
+  const area = $("user-area");
+  if (area) area.hidden = true;
+}
+function showBookingView(session) {
+  const bookingView = $("view-booking");
+  if (!bookingView) return;
+  document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });
+  bookingView.classList.add("active");
+  const area = $("user-area");
+  if (area) {
+    area.hidden = false;
+    $("user-name").textContent = "Olá, " + session.name;
+  }
+  const phoneInput = $("bk-phone");
+  if (phoneInput && session.phone) phoneInput.value = session.phone;
+  const nameInput = $("bk-name");
+  if (nameInput) nameInput.value = session.name;
+}
+function tryLogin(login, password) {
+  const clean = String(login || "").trim();
+  if (clean.toLowerCase() === DEMO_ACCOUNT.login && password === DEMO_ACCOUNT.password) {
+    return { ok: true, session: { name: DEMO_ACCOUNT.name, phone: "" } };
+  }
+  const acc = findAccount(clean);
+  if (!acc) return { ok: false, error: "Conta não encontrada. Confira o número ou crie uma conta." };
+  if (acc.password !== password) return { ok: false, error: "Senha incorreta. Tente de novo." };
+  return { ok: true, session: { name: acc.name, phone: acc.phone } };
+}
+function bindClientAuth() {
+  if (!$("view-login")) return; // só na página do cliente
+  on("show-register", "click", function () {
+    $("login-form").hidden = true;
+    $("register-form").hidden = false;
+    $("rg-error").hidden = true;
+  });
+  on("show-login", "click", function () {
+    $("register-form").hidden = true;
+    $("login-form").hidden = false;
+    $("lg-error").hidden = true;
+  });
+  on("login-form", "submit", function (e) {
+    e.preventDefault();
+    const err = $("lg-error");
+    const res = tryLogin($("lg-login").value, $("lg-password").value);
+    if (!res.ok) { err.textContent = res.error; err.hidden = false; return; }
+    err.hidden = true;
+    setSession(res.session);
+    showBookingView(res.session);
+  });
+  on("register-form", "submit", function (e) {
+    e.preventDefault();
+    const err = $("rg-error");
+    const name = $("rg-name").value.trim();
+    const phone = onlyDigits($("rg-phone").value);
+    const password = $("rg-password").value;
+    const confirm = $("rg-confirm").value;
+    if (name.length < 2) { err.textContent = "Informe seu nome."; err.hidden = false; return; }
+    if (phone.length < 10) { err.textContent = "Informe o número de celular com DDD."; err.hidden = false; return; }
+    if (password.length < 4) { err.textContent = "A senha precisa ter pelo menos 4 caracteres."; err.hidden = false; return; }
+    if (password !== confirm) { err.textContent = "As senhas não são iguais. Confira e tente de novo."; err.hidden = false; return; }
+    if (findAccount(phone)) { err.textContent = "Já existe uma conta com esse número. Entre com a senha."; err.hidden = false; return; }
+    if (!state.accounts) state.accounts = [];
+    state.accounts.push({ name: name, phone: phone, password: password });
+    saveState(state);
+    const session = { name: name, phone: phone };
+    setSession(session);
+    err.hidden = true;
+    showBookingView(session);
+  });
+  on("logout-btn", "click", function () {
+    clearSession();
+    const form = $("booking-form");
+    if (form) {
+      form.reset();
+      $("bk-date").value = todayStr();
+      $("booking-success").hidden = true;
+      form.hidden = false;
+    }
+    $("login-form").hidden = false;
+    $("register-form").hidden = true;
+    showLoginView();
+  });
+  const session = getSession();
+  if (session) showBookingView(session);
+  else showLoginView();
 }
 
 /* ---------- booking (cliente) ---------- */
@@ -1137,6 +1257,7 @@ function initUI() {
   initPanel();
   renderSettings();
   updateStorageStatus();
+  bindClientAuth();
 }
 bootState().then(initUI).catch(function () {
   try { state = loadState(); } catch (e) { state = defaultState(); }

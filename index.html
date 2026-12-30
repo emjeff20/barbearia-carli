@@ -17,12 +17,63 @@
     <div class="brand">
       <div class="brand-logo" role="img" aria-label="Casa Nostra Barbearia"></div>
     </div>
+    <div class="user-area" id="user-area" hidden>
+      <span id="user-name"></span>
+      <button type="button" id="logout-btn" class="btn ghost small">Sair</button>
+    </div>
       </div>
 </header>
 
 <main class="wrap">
-  <!-- ============ AGENDAMENTO (cliente) ============ -->
-  <section id="view-booking" class="view active">
+<section id="view-login" class="view active">
+    <div class="hero hero--brand">
+      <div class="hero-logo" role="img" aria-label="Casa Nostra Barbearia"></div>
+      <p class="eyebrow">Área do cliente</p>
+      <h1>Entre para agendar</h1>
+      <p class="hero-sub">Use o número do celular e a senha. Ainda não tem conta? Crie uma na hora, é rapidinho.</p>
+    </div>
+
+    <div class="card login-card">
+      <form id="login-form" novalidate>
+        <label class="field">
+          <span>Login (número de celular)</span>
+          <input type="text" id="lg-login" placeholder="Ex.: (11) 99999-9999" required autocomplete="username">
+        </label>
+        <label class="field">
+          <span>Senha</span>
+          <input type="password" id="lg-password" placeholder="Sua senha" required autocomplete="current-password">
+        </label>
+        <p id="lg-error" class="error" role="alert" hidden></p>
+        <button type="submit" class="btn primary big">Entrar</button>
+        <p class="muted center">Ainda não tem conta? <button type="button" id="show-register" class="linklike">Criar conta</button></p>
+      </form>
+
+      <form id="register-form" novalidate hidden>
+        <label class="field">
+          <span>Seu nome</span>
+          <input type="text" id="rg-name" placeholder="Ex.: Jefferson" required minlength="2" autocomplete="name">
+        </label>
+        <label class="field">
+          <span>Número de celular</span>
+          <input type="tel" id="rg-phone" placeholder="(11) 99999-9999" required autocomplete="tel">
+        </label>
+        <label class="field">
+          <span>Senha</span>
+          <input type="password" id="rg-password" placeholder="Crie uma senha" required autocomplete="new-password">
+        </label>
+        <label class="field">
+          <span>Confirmar senha</span>
+          <input type="password" id="rg-confirm" placeholder="Repita a senha" required autocomplete="new-password">
+        </label>
+        <p id="rg-error" class="error" role="alert" hidden></p>
+        <button type="submit" class="btn primary big">Criar conta</button>
+        <p class="muted center">Já tem conta? <button type="button" id="show-login" class="linklike">Entrar</button></p>
+      </form>
+    </div>
+  </section>
+
+    <!-- ============ AGENDAMENTO (cliente) ============ -->
+  <section id="view-booking" class="view">
     <div class="hero hero--brand">
       <div class="hero-logo" role="img" aria-label="Casa Nostra Barbearia"></div>
       <p class="eyebrow">Agendamento online • Sem fila</p>
