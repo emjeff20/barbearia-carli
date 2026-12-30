@@ -61,6 +61,8 @@ function defaultState() {
       slotMinutes: 30,
       closedWeekdays: [0], // domingo fechado
       closedDates: [],
+      goalEnabled: false, // meta do dia: desligada até o barbeiro ligar nas configurações
+      goalValue: 300, // meta de faturamento por dia (R$)
       barbers: [
         { id: "carli", name: "Carli", active: true },
         { id: "diego", name: "Diego", active: true },
@@ -940,10 +942,79 @@ function renderPanel() {
     const upcoming = state.bookings
       .filter(function (b) { return b.date === todayStr() && (b.status === "pendente" || b.status === "confirmado"); })
       .sort(function (a, b2) { return a.time.localeCompare(b2.time); })
-      .slice(0, 4);
+      .slice(0, 2); // só os 2 próximos da fila
     homeNext.innerHTML = "";
     upcoming.forEach(function (b) { homeNext.appendChild(bookingRow(b)); });
     $("home-next-empty").hidden = upcoming.length > 0;
+  }
+
+  // horários livres hoje
+  const freeEl = $("home-free-slots");
+  if (freeEl) {
+    const today = todayStr();
+    const firstSvc = state.settings.services[0];
+    const slots = firstSvc ? slotList(today, firstSvc.id, "any", null) : [];
+    const free = slots.filter(function (s) { return s.free; });
+    $("home-free-count").textContent = free.length === 0
+      ? "Sem horários livres hoje."
+      : free.length + (free.length === 1 ? " horário livre hoje." : " horários livres hoje.");
+    freeEl.innerHTML = "";
+    free.forEach(function (s) {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = s.time;
+      freeEl.appendChild(chip);
+    });
+    $("home-free-empty").hidden = free.length > 0;
+  }
+
+  // meta do dia (só aparece quando ligada nas configurações)
+  const goalCard = $("home-goal-card");
+  if (goalCard) {
+    const enabled = !!state.settings.goalEnabled;
+    goalCard.hidden = !enabled;
+    if (enabled) {
+      const goal = state.settings.goalValue >= 0 ? state.settings.goalValue : 300;
+      const earned = state.bookings
+        .filter(function (b) { return b.date === todayStr() && b.status === "concluido"; })
+        .reduce(function (sum, b) { const svc = serviceById(b.serviceId); return sum + (svc ? svc.price : 0); }, 0);
+      const pct = goal > 0 ? Math.min(100, Math.round(earned / goal * 100)) : 0;
+      $("home-goal-text").textContent = fmtBRL(earned) + " de " + fmtBRL(goal) + " (" + pct + "%)";
+      $("home-goal-fill").style.width = pct + "%";
+      $("home-goal-left").textContent = earned >= goal ? "Meta batida!" : "Faltam " + fmtBRL(goal - earned) + " para bater a meta.";
+    }
+  }
+
+  // semana em resumo: atendimentos de cada dia desta semana (segunda a domingo)
+  const weekEl = $("home-week");
+  if (weekEl) {
+    const labels = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+    const now = new Date();
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const isoOf = function (d) {
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    };
+    const days = [];
+    let max = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+      const iso = isoOf(d);
+      const n = state.bookings.filter(function (b) {
+        return b.date === iso && b.status !== "cancelado" && b.status !== "falta";
+      }).length;
+      days.push({ iso: iso, label: labels[i], count: n });
+      if (n > max) max = n;
+    }
+    weekEl.innerHTML = "";
+    days.forEach(function (day) {
+      const col = document.createElement("div");
+      col.className = "week-col" + (day.iso === todayStr() ? " week-today" : "");
+      const h = max > 0 ? Math.max(8, Math.round(day.count / max * 72)) : 8;
+      col.innerHTML = '<span class="week-count">' + day.count + '</span>' +
+        '<div class="week-bar" style="height:' + h + 'px"></div>' +
+        '<span class="week-day">' + day.label + '</span>';
+      weekEl.appendChild(col);
+    });
   }
 
   const history = state.bookings
@@ -1107,6 +1178,8 @@ function renderSettings() {
   $("st-open").value = s.openHour;
   $("st-close").value = s.closeHour;
   $("st-slot").value = s.slotMinutes;
+  $("st-goal-enabled").checked = !!s.goalEnabled;
+  $("st-goal-value").value = s.goalValue >= 0 ? s.goalValue : 300;
   $("st-closed-dates").value = (s.closedDates || []).join("\n");
   const wd = $("st-closed-weekdays");
   wd.innerHTML = "";
@@ -1259,6 +1332,9 @@ on("settings-form", "submit", function (e) {
   state.settings.openHour = open;
   state.settings.closeHour = close;
   state.settings.slotMinutes = slot;
+  state.settings.goalEnabled = $("st-goal-enabled").checked;
+  const goal = Number($("st-goal-value").value);
+  state.settings.goalValue = goal >= 0 ? goal : 300;
   state.settings.closedWeekdays = Array.from(document.querySelectorAll("#st-closed-weekdays input:checked")).map(function (i) { return Number(i.value); });
   state.settings.closedDates = $("st-closed-dates").value.split("\n").map(function (x) { return x.trim(); }).filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x); });
   saveState(state);

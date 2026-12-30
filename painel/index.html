@@ -41,10 +41,30 @@
     </div>
 
     <div class="card">
-      <h2>Próximos atendimentos</h2>
+      <h2>Próximos da fila</h2>
       <div id="home-next" class="agenda"></div>
       <p id="home-next-empty" class="muted" hidden>Nenhum atendimento marcado para hoje.</p>
       <button type="button" id="home-to-agenda" class="btn primary">Ver agenda completa</button>
+    </div>
+
+    <div class="card">
+      <h2>Horários livres hoje</h2>
+      <p class="muted" id="home-free-count">—</p>
+      <div id="home-free-slots" class="chips"></div>
+      <p id="home-free-empty" class="muted" hidden>Sem horários livres hoje.</p>
+    </div>
+
+    <div class="card" id="home-goal-card" hidden>
+      <h2>Meta do dia</h2>
+      <p class="muted" id="home-goal-text">—</p>
+      <div class="goal-bar"><div id="home-goal-fill"></div></div>
+      <p class="muted" id="home-goal-left">—</p>
+    </div>
+
+    <div class="card">
+      <h2>Semana em resumo</h2>
+      <p class="muted">Atendimentos de cada dia desta semana.</p>
+      <div id="home-week" class="week-chart"></div>
     </div>
   </section>
 
@@ -146,6 +166,18 @@
           <input type="number" id="st-service-new-duration" placeholder="Duração (min)" min="15" step="15">
           <button type="button" id="st-service-add" class="btn ghost">Adicionar serviço</button>
         </div>
+      </div>
+
+      <div class="settings-block card">
+        <h2>Meta do dia</h2>
+        <label class="field">
+          <input type="checkbox" id="st-goal-enabled"> Mostrar a meta do dia no Início
+        </label>
+        <label class="field">
+          <span>Meta de faturamento por dia (R$)</span>
+          <input type="number" id="st-goal-value" min="0" step="10" placeholder="Ex.: 300">
+          <small class="muted">Só aparece no Início quando a meta está ligada.</small>
+        </label>
       </div>
 
       <p id="st-error" class="error" role="alert" hidden></p>
