@@ -1241,19 +1241,23 @@ function renderSettings() {
   barbersEl.innerHTML = "";
   s.barbers.forEach(function (b) {
     const row = document.createElement("div");
-    row.className = "editor-row";
+    row.className = "editor-row barber-row";
     const thumb = b.photo
       ? '<img src="' + escapeHtml(b.photo) + '" alt="">'
       : escapeHtml(barberInitials(b));
     row.innerHTML =
+      '<div class="barber-row-top">' +
       '<span class="barber-photo-thumb" aria-hidden="true">' + thumb + '</span>' +
       '<input type="text" value="' + escapeHtml(b.name) + '" data-barber-name="' + b.id + '" aria-label="Nome do barbeiro">' +
       '<label class="btn small ghost barber-photo-btn">Foto<input type="file" class="barber-photo-input" accept="image/*" data-barber-photo="' + b.id + '" aria-label="Foto do barbeiro ' + escapeHtml(b.name) + '"></label>' +
       (b.photo ? '<button type="button" class="btn small ghost" data-barber-photo-del="' + b.id + '">Remover foto</button>' : "") +
-      '<label><input type="checkbox" data-barber-active="' + b.id + '"' + (b.active ? " checked" : "") + '> Ativo</label>' +
+      '</div>' +
+      '<div class="barber-row-bottom">' +
+      '<label class="switch-mini">Ativo<span class="switch"><input type="checkbox" data-barber-active="' + b.id + '"' + (b.active ? " checked" : "") + '><span class="switch-track"><span class="switch-thumb"></span></span></span></label>' +
+      '<label class="switch-mini">De folga<span class="switch"><input type="checkbox" data-barber-leave="' + b.id + '"' + (b.onLeave ? " checked" : "") + '><span class="switch-track"><span class="switch-thumb"></span></span></span></label>' +
       '<label class="lunch-field">Almoço <input type="time" value="' + escapeHtml(b.lunchStart || "") + '" data-barber-lunch-start="' + b.id + '" aria-label="Início do almoço de ' + escapeHtml(b.name) + '"> às <input type="time" value="' + escapeHtml(b.lunchEnd || "") + '" data-barber-lunch-end="' + b.id + '" aria-label="Fim do almoço de ' + escapeHtml(b.name) + '"></label>' +
-      '<label><input type="checkbox" data-barber-leave="' + b.id + '"' + (b.onLeave ? " checked" : "") + '> De folga</label>' +
-      '<button type="button" class="btn small danger" data-barber-del="' + b.id + '">Excluir</button>';
+      '<button type="button" class="btn small danger" data-barber-del="' + b.id + '">Excluir</button>' +
+      '</div>';
     barbersEl.appendChild(row);
   });
   barbersEl.querySelectorAll("[data-barber-photo]").forEach(function (input) {
