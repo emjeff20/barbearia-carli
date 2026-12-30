@@ -415,6 +415,44 @@ function showBookingView(session) {
   const nameInput = $("bk-name");
   if (nameInput) nameInput.value = session.name;
 }
+function myBookings(session) {
+  if (!session) return [];
+  const phone = onlyDigits(session.phone || "");
+  return state.bookings
+    .filter(function (b) {
+      if (phone && onlyDigits(b.phone || "") === phone) return true;
+      return b.client === session.name;
+    })
+    .sort(function (a, b) {
+      return (a.date + " " + a.time).localeCompare(b.date + " " + b.time);
+    });
+}
+function renderMyBookings() {
+  const list = $("my-bookings-list");
+  if (!list) return;
+  const mine = myBookings(getSession());
+  list.innerHTML = "";
+  $("my-bookings-empty").hidden = mine.length > 0;
+  mine.forEach(function (b) {
+    const svc = serviceById(b.serviceId);
+    const barb = barberById(b.barberId);
+    const div = document.createElement("div");
+    div.className = "booking-row";
+    div.innerHTML =
+      '<div class="time">' + escapeHtml(fmtDate(b.date).slice(0, 5)) + '<br>' + escapeHtml(b.time) + '</div>' +
+      '<div class="who"><div class="who-text"><strong>' + escapeHtml(svc ? svc.name : "") +
+      '<span class="badge ' + b.status + '">' + STATUS_LABEL[b.status] + '</span></strong>' +
+      '<small>com ' + escapeHtml(barb ? barb.name : "") + ' · ' + fmtBRL(svc ? svc.price : 0) + '</small></div></div>';
+    list.appendChild(div);
+  });
+}
+function showMyBookingsView() {
+  const view = $("view-my-bookings");
+  if (!view) return;
+  document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });
+  view.classList.add("active");
+  renderMyBookings();
+}
 function tryLogin(login, password) {
   const clean = String(login || "").trim();
   if (clean.toLowerCase() === DEMO_ACCOUNT.login && password === DEMO_ACCOUNT.password) {
@@ -465,6 +503,11 @@ function bindClientAuth() {
     setSession(session);
     err.hidden = true;
     showBookingView(session);
+  });
+  on("my-bookings-btn", "click", showMyBookingsView);
+  on("back-to-booking", "click", function () {
+    const session = getSession();
+    if (session) showBookingView(session);
   });
   on("logout-btn", "click", function () {
     clearSession();

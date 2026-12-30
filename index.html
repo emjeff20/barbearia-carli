@@ -19,6 +19,7 @@
     </div>
     <div class="user-area" id="user-area" hidden>
       <span id="user-name"></span>
+      <button type="button" id="my-bookings-btn" class="btn ghost small">Meus agendamentos</button>
       <button type="button" id="logout-btn" class="btn ghost small">Sair</button>
     </div>
       </div>
@@ -208,6 +209,17 @@
 
   <!-- ============ PAINEL (barbearia) ============ -->
   <!-- ============ CONFIGURAÇÕES ============ -->
+  <!-- ============ MEUS AGENDAMENTOS (cliente) ============ -->
+  <section id="view-my-bookings" class="view">
+    <div class="card">
+      <h2>Meus agendamentos</h2>
+      <p class="muted">Os horários que você marcou aparecem aqui.</p>
+      <div id="my-bookings-list"></div>
+      <p id="my-bookings-empty" class="muted" hidden>Você ainda não tem agendamentos.</p>
+      <button type="button" id="back-to-booking" class="btn primary">Agendar um horário</button>
+    </div>
+  </section>
+
   </main>
 
 <footer class="wrap footer muted">Casa Nostra Barbearia — sistema de agendamento. Dados salvos no navegador (banco local com cópia de segurança).</footer>
