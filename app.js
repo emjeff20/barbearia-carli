@@ -463,6 +463,10 @@ function tryLogin(login, password) {
   if (acc.password !== password) return { ok: false, error: "Senha incorreta. Tente de novo." };
   return { ok: true, session: { name: acc.name, phone: acc.phone } };
 }
+function goBackToBooking() {
+  const session = getSession();
+  if (session) showBookingView(session);
+}
 function bindClientAuth() {
   if (!$("view-login")) return; // só na página do cliente
   on("show-register", "click", function () {
@@ -505,10 +509,8 @@ function bindClientAuth() {
     showBookingView(session);
   });
   on("my-bookings-btn", "click", showMyBookingsView);
-  on("back-to-booking", "click", function () {
-    const session = getSession();
-    if (session) showBookingView(session);
-  });
+  on("back-to-booking", "click", goBackToBooking);
+  on("my-bookings-back", "click", goBackToBooking);
   on("logout-btn", "click", function () {
     clearSession();
     const form = $("booking-form");
