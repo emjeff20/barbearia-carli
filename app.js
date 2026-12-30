@@ -355,6 +355,21 @@ function slotList(dateStr, serviceId, barberId, ignoreId) {
   return out;
 }
 
+// botão de instalar o aplicativo (só aparece quando o navegador oferece a instalação)
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", function (e) {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  const block = $("st-app-block");
+  if (block) block.hidden = false;
+});
+on("st-install-app", "click", function () {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  deferredInstallPrompt = null;
+  const block = $("st-app-block");
+  if (block) block.hidden = true;
+});
 /* ---------- telas do painel (menu inferior) ---------- */
 function showPanelView(name) {
   document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });

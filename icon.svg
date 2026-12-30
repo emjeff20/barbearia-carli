@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0f0e0c"/>
+  <rect x="18" y="18" width="476" height="476" rx="96" fill="none" stroke="#c9a227" stroke-width="6"/>
+  <text x="256" y="228" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="76" font-weight="bold" fill="#f2c14e" letter-spacing="6">CASA</text>
+  <text x="256" y="312" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="76" font-weight="bold" fill="#f2c14e" letter-spacing="6">NOSTRA</text>
+  <line x1="156" y1="352" x2="356" y2="352" stroke="#c9a227" stroke-width="3"/>
+  <text x="256" y="404" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="32" fill="#f2c14e" letter-spacing="12">BARBEARIA</text>
+</svg>

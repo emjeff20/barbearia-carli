@@ -2,8 +2,8 @@
    Deixa o painel abrir mesmo sem internet e permite instalar como aplicativo.
    Busca sempre a versão nova primeiro quando há rede, para nunca ficar
    com uma versão antiga do site guardada. */
-const CACHE = "casa-nostra-painel-v1";
-const SHELL = ["/painel/", "/painel/index.html", "/styles.css", "/app.js", "/manifest.json"];
+const CACHE = "casa-nostra-painel-v2";
+const SHELL = ["/painel/", "/painel/index.html", "/styles.css", "/app.js", "/manifest.json", "/icon.svg"];
 
 self.addEventListener("install", function (e) {
   e.waitUntil(
