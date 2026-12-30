@@ -676,3 +676,23 @@ details.card summary:hover { color: var(--gold-2); }
   #view-my-bookings .card { padding: 22px 18px; }
   #my-bookings-back { margin-bottom: 16px; }
 }
+
+/* ---------- menu inferior fixo (painel) ---------- */
+body.has-bottom-nav { padding-bottom: 84px; }
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+  display: flex; justify-content: space-around; align-items: stretch;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 8px 8px 12px;
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.4);
+}
+.bottom-nav-item {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  flex: 1; max-width: 160px;
+  background: none; border: 0; cursor: pointer;
+  color: var(--muted); font: inherit; font-size: 12px; font-weight: 600;
+  padding: 6px 8px; border-radius: 12px;
+}
+.bottom-nav-item svg { width: 22px; height: 22px; }
+.bottom-nav-item.active { color: var(--gold-2); }

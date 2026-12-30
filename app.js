@@ -366,6 +366,39 @@ function showView(name) {
   document.querySelector('.tab[data-view="' + name + '"]').click();
 }
 
+/* ---------- menu inferior fixo (painel) ---------- */
+function setBottomNav(active) {
+  document.querySelectorAll(".bottom-nav-item").forEach(function (btn) {
+    btn.classList.toggle("active", btn.id === "nav-" + active);
+  });
+}
+function bindBottomNav() {
+  if (!$("nav-home")) return; // só na página do painel
+  on("nav-home", "click", function () {
+    showView("panel");
+    setBottomNav("home");
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+  });
+  on("nav-agenda", "click", function () {
+    showView("panel");
+    setBottomNav("agenda");
+    const el = $("agenda");
+    if (el && typeof el.scrollIntoView === "function") {
+      try { el.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+    }
+  });
+  on("nav-settings", "click", function () {
+    showView("settings");
+    setBottomNav("settings");
+  });
+  // as abas de cima também atualizam o menu inferior
+  document.querySelectorAll(".tab").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      setBottomNav(btn.dataset.view === "settings" ? "settings" : "home");
+    });
+  });
+}
+
 /* ---------- login do cliente ---------- */
 /* Por enquanto não há banco de dados online: as contas ficam salvas no
    navegador (junto com os agendamentos) e o login de teste é "cliente" /
@@ -1303,6 +1336,7 @@ function initUI() {
   renderSettings();
   updateStorageStatus();
   bindClientAuth();
+  bindBottomNav();
 }
 bootState().then(initUI).catch(function () {
   try { state = loadState(); } catch (e) { state = defaultState(); }
