@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Casa Nostra Barbearia — Painel</title>
+<meta name="description" content="Casa Nostra Barbearia — painel da barbearia: agenda, clientes e configurações.">
+<meta name="theme-color" content="#0f0e0c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Casa Nostra">
+<link rel="icon" type="image/jpeg" href="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAAwADADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD5PoopRQAlFX7LTZ7m3FyEbyPN8rcoz82Mke3FF/pk1rB9pIzAZPL38feI3Y/Kp5lew7PcoUtFLVCEFdd4a8JS6jpcmotPYRxCYWyfa5zGJJ/JMwiTAPzFV6kgZKjOTXI9q7vSdbs4PBtzpN1YNcyLd/2nYSCUqqzC28kbxjJ2na4weq4PBzUTZUTptP8Ahvr5u00+bUbO1CXQaQLmUQ5i4ZuFxkZUZIyQeeMHiJZjZRvaSlC/2hmjiJVQpXMYcDtkA4H/ANavZfF2n+GfD+lWur35u9Vsby6jg2SzSTvBOtnE88RDPjaxZmVu3nKf4eOLbxvb6bdRTWGjSW8amzmaJo449/k7xIoA3MA4aLgseUJHGAM9Ex6nnV3ZwyRebDFJGvzKrBCY2YDJXd0z7VlCvRPHHjC98Q6fDZz2VvbQQzPeZR2ZsusnXIHeQ8HJAA56152O1aQYpDRUiyyKpVZHCnqAxxTBS1ZJt3HifVb6aV9Vupb5ZpVlkEjnBdU2KwUEKCFAUcdABVC7vmlbEKeSo7hjk+55qnRSsh3HPLK4w0jkemePypoooFMR/9k=">
+<link rel="manifest" href="../manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <div class="brand-logo" role="img" aria-label="Casa Nostra Barbearia"></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Seções do painel">
+      <button class="tab active" data-view="panel" role="tab" aria-selected="true">Painel da barbearia</button>
+      <button class="tab" data-view="settings" role="tab" aria-selected="false">Configurações</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section id="view-panel" class="view active">
+    <div class="hero">
+      <p class="eyebrow">Painel da barbearia</p>
+      <h1>Agenda de hoje</h1>
+      <p class="hero-sub">Próximo cliente, previsão do dia e histórico. Confirme, conclua, remarque ou cancele sem sair daqui.</p>
+    </div>
+
+    <div class="stats">
+      <div class="stat stat--next"><span id="stat-next">—</span><small>Próximo cliente</small></div>
+      <div class="stat stat--count"><span id="stat-count">0</span><small>Atendimentos no dia</small></div>
+      <div class="stat stat--total"><span id="stat-total">R$ 0,00</span><small>Previsão do dia</small></div>
+    </div>
+
+    <div class="card panel-controls">
+      <label class="field inline">
+        <span>Dia da agenda</span>
+        <input type="date" id="panel-date">
+      </label>
+      <label class="field inline grow">
+        <span>Buscar cliente</span>
+        <input type="search" id="panel-search" placeholder="Nome ou telefone…">
+      </label>
+      <button type="button" id="panel-today" class="btn ghost">Hoje</button>
+    </div>
+
+    <h2 class="section-title">Agenda do dia</h2>
+    <div id="agenda" class="agenda"></div>
+    <p id="agenda-empty" class="muted" hidden>Nenhum agendamento neste dia.</p>
+
+    <details class="card">
+      <summary><strong>Agendamento manual</strong> <span class="muted">— criar um horário direto no painel</span></summary>
+      <form id="manual-form" class="form" novalidate>
+        <div class="grid-2">
+          <label class="field"><span>Serviço</span><select id="mn-service" required></select></label>
+          <label class="field"><span>Barbeiro</span><select id="mn-barber" required></select></label>
+          <label class="field"><span>Dia</span><input type="date" id="mn-date" required></label>
+          <label class="field"><span>Horário</span><select id="mn-time" required></select></label>
+          <label class="field"><span>Nome do cliente</span><input type="text" id="mn-name" required minlength="2"></label>
+          <label class="field"><span>Telefone</span><input type="tel" id="mn-phone"></label>
+        </div>
+        <p id="mn-error" class="error" role="alert" hidden></p>
+        <button type="submit" class="btn primary">Criar agendamento</button>
+      </form>
+    </details>
+
+    <h2 class="section-title">Histórico</h2>
+    <p class="muted">Atendimentos concluídos, faltas e cancelamentos mais recentes.</p>
+    <div id="history" class="agenda"></div>
+    <p id="history-empty" class="muted" hidden>Nenhum registro no histórico ainda.</p>
+  </section>
+
+  <section id="view-settings" class="view">
+    <div class="hero">
+      <p class="eyebrow">Configurações</p>
+      <h1>Configurações</h1>
+      <p class="hero-sub">Barbeiros, preços, horários e o WhatsApp da barbearia. Os dados ficam salvos no navegador, em um banco local com cópia de segurança.</p>
+    </div>
+
+    <form id="settings-form" class="form" novalidate>
+      <div class="settings-block card">
+        <h2>Contato</h2>
+        <label class="field">
+          <span>WhatsApp da barbearia (só números, com DDD e código do país)</span>
+          <input type="text" id="st-whatsapp" placeholder="Ex.: 5511999999999" inputmode="numeric">
+          <small class="muted">Usado no botão de confirmação do cliente. Deixe em branco para desativar o botão.</small>
+        </label>
+      </div>
+
+      <div class="settings-block card">
+        <h2>Horário de funcionamento</h2>
+        <div class="grid-3">
+          <label class="field"><span>Abertura</span><input type="time" id="st-open" required></label>
+          <label class="field"><span>Fechamento</span><input type="time" id="st-close" required></label>
+          <label class="field"><span>Duração do intervalo (min)</span><input type="number" id="st-slot" min="15" max="120" step="15" required></label>
+        </div>
+        <fieldset class="field">
+          <legend>Dias fechados da semana</legend>
+          <div id="st-closed-weekdays" class="chips"></div>
+        </fieldset>
+        <label class="field">
+          <span>Datas fechadas (uma por linha, AAAA-MM-DD)</span>
+          <textarea id="st-closed-dates" rows="3" placeholder="2026-12-25"></textarea>
+        </label>
+      </div>
+
+      <div class="settings-block card">
+        <h2>Barbeiros</h2>
+        <p class="muted">Toque em “Foto” para colocar a foto do barbeiro. A foto é salva na hora e aparece na escolha do barbeiro e no painel. Sem foto, aparecem as iniciais do nome.</p>
+        <div id="st-barbers" class="list-editor"></div>
+        <div class="inline-add">
+          <input type="text" id="st-barber-new" placeholder="Nome do barbeiro">
+          <button type="button" id="st-barber-add" class="btn ghost">Adicionar barbeiro</button>
+        </div>
+      </div>
+
+      <div class="settings-block card">
+        <h2>Serviços e preços</h2>
+        <div id="st-services" class="list-editor"></div>
+        <div class="inline-add">
+          <input type="text" id="st-service-new-name" placeholder="Nome do serviço">
+          <input type="number" id="st-service-new-price" placeholder="Preço (R$)" min="0" step="0.01">
+          <input type="number" id="st-service-new-duration" placeholder="Duração (min)" min="15" step="15">
+          <button type="button" id="st-service-add" class="btn ghost">Adicionar serviço</button>
+        </div>
+      </div>
+
+      <p id="st-error" class="error" role="alert" hidden></p>
+      <button type="submit" class="btn primary big">Salvar configurações</button>
+      <p id="st-saved" class="ok" hidden>Configurações salvas!</p>
+    </form>
+
+    <div class="card danger-zone">
+      <h2>Dados</h2>
+      <p class="muted">Os agendamentos ficam salvos no navegador, em um banco local, com uma cópia de segurança. Exporte uma cópia, importe uma cópia de segurança ou apague tudo para recomeçar.</p>
+      <p id="data-storage-status" class="muted" role="status">Banco local: verificando…</p>
+      <div class="actions">
+        <button type="button" id="data-export" class="btn ghost">Exportar dados</button>
+        <label class="btn ghost">Importar cópia de segurança<input type="file" id="data-import" accept="application/json,.json" hidden></label>
+        <button type="button" id="data-reset" class="btn danger">Apagar todos os dados</button>
+      </div>
+      <p id="data-import-msg" class="muted" role="status" hidden></p>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap footer muted">Casa Nostra Barbearia — painel da barbearia. Dados salvos no navegador (banco local com cópia de segurança).</footer>
+
+<script src="../app.js"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("../sw.js").catch(function () {});
+}
+</script>
+</body>
+</html>

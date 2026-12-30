@@ -2,12 +2,17 @@
 
 Sistema web da **Casa Nostra Barbearia**: agendamento online para o cliente e painel de gestão para a barbearia. Site estático, sem servidor — o banco de dados fica no navegador (IndexedDB), com o localStorage como espelho e cópia de segurança, para não perder os dados.
 
+São **dois sistemas** no mesmo projeto, com o mesmo banco de dados local:
+
+- **Cliente** (`index.html`, link principal): só agendamento. É o link que vai para os clientes.
+- **Barbearia** (`painel/index.html`, link principal + `/painel`): só o painel e as configurações. É o link da barbearia — não passa para os clientes. Funciona na web (navegador do computador) e como **aplicativo instalado no celular** (ícone na tela inicial, abre em tela cheia; ver `manifest.json` e `sw.js`).
+
 Inspirado no site de referência enviado pelo Jefferson: https://starlit-choux-f4bd3a.netlify.app (originalmente "Barbearia Carli | Agende seu horário").
 
 ## O que o sistema faz (MVP — itens 1 e 2)
 
 ### 1. Agendamento (cliente)
-- Escolhe o serviço: **Corte R$ 40**, **Barba R$ 35** ou **Corte e barba R$ 70**.
+- Escolhe o serviço: **Corte R$ 40**, **Barba R$ 35**, **Corte e barba R$ 70**, **Sobrancelha R$ 15**, **Luzes R$ 100**, **Hidratação R$ 40**, **Pigmentação R$ 25** ou **Progressiva masculina R$ 100**.
 - Escolhe o barbeiro (ou "Qualquer barbeiro", que usa o primeiro livre) num **carrossel horizontal** com a foto grande de cada barbeiro (setas ‹ › no computador, arraste/toque no celular; funciona também com o teclado).
 - Escolhe o dia e o horário. Horários já ocupados aparecem riscados e não podem ser selecionados — não dá para agendar dois clientes no mesmo horário com o mesmo barbeiro.
 - Informa nome e WhatsApp e reserva. Aparece a confirmação **"Horário reservado!"** com o resumo e o botão **"Enviar confirmação pelo WhatsApp"**, que abre o WhatsApp da barbearia com a mensagem pronta.
@@ -56,9 +61,12 @@ Os agendamentos de exemplo (Carlos, Rafael e João Pedro, no dia de hoje) aparec
 
 | Arquivo | O que é |
 | --- | --- |
-| `index.html` | Estrutura das três telas: Agendar, Painel e Configurações |
+| `index.html` | Sistema do cliente: só o agendamento (sem painel e sem configurações) |
+| `painel/index.html` | Sistema da barbearia: só o painel e as configurações (sem agendamento); instalável como aplicativo no celular |
+| `manifest.json` | Manifesto do aplicativo do painel (nome, ícones e tela inicial em `/painel/`) |
+| `sw.js` | Service worker do painel: deixa abrir sem internet e permite instalar como aplicativo (busca sempre a versão nova primeiro) |
 | `styles.css` | Visual da barbearia (tema escuro) |
-| `app.js` | Toda a lógica: agenda, conflitos de horário, painel e configurações |
+| `app.js` | Toda a lógica: agenda, conflitos de horário, painel e configurações (o mesmo arquivo roda nas duas páginas) |
 | `logo.jpg` | Logo da barbearia (imagem enviada pelo Jefferson) |
 | `logo-crop.jpg` | Logo recortada ao emblema, usada no cabeçalho e na seção "A casa" (só a logo, sem nome escrito) |
 | `logo-hero.jpg` | Logo do hero com os pretos zerados, para sumir sobre a foto de fundo (blend screen) |

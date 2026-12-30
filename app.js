@@ -272,6 +272,12 @@ let state = defaultState(); // provisório até o boot carregar o estado salvo
 let selectedSlot = null;
 
 const $ = function (id) { return document.getElementById(id); };
+/* Liga um evento só quando o elemento existe: o mesmo app.js roda na página
+   do cliente (só agendamento) e na do painel (só painel e configurações). */
+function on(id, event, fn) {
+  const el = $(id);
+  if (el) el.addEventListener(event, fn);
+}
 function scrollToEl(el) {
   if (el && typeof el.scrollIntoView === "function") el.scrollIntoView({ behavior: "smooth" });
 }
@@ -360,6 +366,7 @@ function showView(name) {
 
 /* ---------- booking (cliente) ---------- */
 function renderPrices() {
+  if (!$("price-list")) return; // página do painel não tem lista de serviços
   $("price-list").innerHTML = state.settings.services.map(function (s) {
     return '<div class="price-card' + (s.id === "corte-barba" ? " popular" : "") + '"' +
       ' data-card-service="' + s.id + '"><strong>' + escapeHtml(s.name) + '</strong>' +
@@ -465,7 +472,9 @@ function renderBarberChips() {
   updateBarberChips();
 }
 function updateBarberChips() {
-  const current = $("bk-barber").value;
+  const sel = $("bk-barber");
+  if (!sel) return; // página do painel não tem escolha de barbeiro
+  const current = sel.value;
   document.querySelectorAll("#bk-barber-chips .chip").forEach(function (chip) {
     const on = chip.dataset.barber === current;
     chip.classList.toggle("selected", on);
@@ -475,6 +484,7 @@ function updateBarberChips() {
 }
 /* Resumo do agendamento: sempre visível ao lado do formulário. */
 function updateSummary() {
+  if (!$("bk-service") || !$("bk-sum-service")) return; // só na página do cliente
   const svc = serviceById($("bk-service").value);
   const barberId = $("bk-barber").value;
   const barb = barberId === "any" ? null : barberById(barberId);
@@ -510,6 +520,7 @@ function fillBarberSelect(select, includeAny) {
   select.innerHTML = html;
 }
 function initBookingForm() {
+  if (!$("booking-form")) return; // só na página do cliente
   fillServiceSelect($("bk-service"), state.settings.services);
   fillBarberSelect($("bk-barber"), true);
   renderBarberChips();
@@ -523,6 +534,7 @@ function initBookingForm() {
 function refreshSlots() {
   selectedSlot = null;
   const slotsEl = $("bk-slots");
+  if (!slotsEl || !$("bk-date")) return; // só na página do cliente
   const hint = $("bk-slots-hint");
   const dateStr = $("bk-date").value;
   const serviceId = $("bk-service").value;
@@ -570,7 +582,7 @@ function whatsappLink(booking) {
   return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
 }
 
-$("booking-form").addEventListener("submit", function (e) {
+on("booking-form", "submit", function (e) {
   e.preventDefault();
   const err = $("bk-error");
   const name = $("bk-name").value.trim();
@@ -617,7 +629,7 @@ $("booking-form").addEventListener("submit", function (e) {
   $("booking-form").hidden = true;
   scrollToEl($("booking-success"));
 });
-$("booking-new").addEventListener("click", function () {
+on("booking-new", "click", function () {
   $("booking-form").reset();
   $("booking-form").hidden = false;
   $("booking-success").hidden = true;
@@ -713,6 +725,7 @@ function toggleReschedule(rowEl, b) {
   });
 }
 function renderPanel() {
+  if (!$("agenda")) return; // só na página do painel
   const dateStr = $("panel-date").value || todayStr();
   const query = $("panel-search").value.trim().toLowerCase();
   const dayBookings = state.bookings
@@ -757,6 +770,7 @@ function renderPanel() {
   $("history-empty").hidden = history.length > 0;
 }
 function initPanel() {
+  if (!$("panel-date")) return; // só na página do painel
   $("panel-date").value = todayStr();
   $("panel-date").addEventListener("change", renderPanel);
   $("panel-search").addEventListener("input", renderPanel);
@@ -896,6 +910,7 @@ function handleBarberPhotoFile(barberId, file) {
 
 /* ---------- configurações ---------- */
 function renderSettings() {
+  if (!$("settings-form")) return; // só na página do painel
   const s = state.settings;
   $("st-whatsapp").value = s.whatsapp || "";
   $("st-open").value = s.openHour;
@@ -978,21 +993,29 @@ function renderSettings() {
     });
   });
 }
+/* Redesenha os formulários depois de uma mudança nas configurações.
+   Toca só nos elementos da página atual (cliente ou painel). */
 function refreshBookingForms() {
   renderPrices();
-  const svcVal = $("bk-service").value;
-  fillServiceSelect($("bk-service"), state.settings.services);
-  if (serviceById(svcVal)) $("bk-service").value = svcVal;
-  const barbVal = $("bk-barber").value;
-  fillBarberSelect($("bk-barber"), true);
-  if (barbVal === "any" || barberById(barbVal)) $("bk-barber").value = barbVal;
-  renderBarberChips();
-  fillServiceSelect($("mn-service"), state.settings.services);
-  fillBarberSelect($("mn-barber"), false);
-  refreshSlots();
+  const bkSvc = $("bk-service");
+  if (bkSvc) {
+    const svcVal = bkSvc.value;
+    fillServiceSelect(bkSvc, state.settings.services);
+    if (serviceById(svcVal)) bkSvc.value = svcVal;
+    const barbVal = $("bk-barber").value;
+    fillBarberSelect($("bk-barber"), true);
+    if (barbVal === "any" || barberById(barbVal)) $("bk-barber").value = barbVal;
+    renderBarberChips();
+    refreshSlots();
+  }
+  const mnSvc = $("mn-service");
+  if (mnSvc) {
+    fillServiceSelect(mnSvc, state.settings.services);
+    fillBarberSelect($("mn-barber"), false);
+  }
   renderPanel();
 }
-$("st-barber-add").addEventListener("click", function () {
+on("st-barber-add", "click", function () {
   const name = $("st-barber-new").value.trim();
   if (name.length < 2) return;
   state.settings.barbers.push({ id: uid(), name: name, active: true });
@@ -1000,7 +1023,7 @@ $("st-barber-add").addEventListener("click", function () {
   saveState(state);
   renderSettings(); refreshBookingForms();
 });
-$("st-service-add").addEventListener("click", function () {
+on("st-service-add", "click", function () {
   const name = $("st-service-new-name").value.trim();
   const price = Number($("st-service-new-price").value);
   const duration = Number($("st-service-new-duration").value) || 30;
@@ -1012,7 +1035,7 @@ $("st-service-add").addEventListener("click", function () {
   saveState(state);
   renderSettings(); refreshBookingForms();
 });
-$("settings-form").addEventListener("submit", function (e) {
+on("settings-form", "submit", function (e) {
   e.preventDefault();
   const err = $("st-error");
   const open = $("st-open").value;
@@ -1053,7 +1076,7 @@ $("settings-form").addEventListener("submit", function (e) {
   setTimeout(function () { $("st-saved").hidden = true; }, 3000);
   refreshBookingForms();
 });
-$("data-export").addEventListener("click", function () {
+on("data-export", "click", function () {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -1061,7 +1084,7 @@ $("data-export").addEventListener("click", function () {
   a.click();
   URL.revokeObjectURL(a.href);
 });
-$("data-import").addEventListener("change", function () {
+on("data-import", "change", function () {
   const file = this.files && this.files[0];
   const msg = $("data-import-msg");
   if (!file) return;
@@ -1088,7 +1111,7 @@ $("data-import").addEventListener("change", function () {
   reader.readAsText(file);
   this.value = ""; // permite importar o mesmo arquivo de novo
 });
-$("data-reset").addEventListener("click", function () {
+on("data-reset", "click", function () {
   if (!confirm("Apagar TODOS os agendamentos e configurações? Isso não pode ser desfeito.")) return;
   try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
   try { localStorage.removeItem(BACKUP_KEY); } catch (e) {}
