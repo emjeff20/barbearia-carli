@@ -663,3 +663,16 @@ details.card summary:hover { color: var(--gold-2); }
 @media (max-width: 640px) {
   .user-area span { display: none; }
 }
+
+/* ---------- meus agendamentos: respiro ---------- */
+#view-my-bookings .card { padding: 28px; }
+#my-bookings-back { margin-bottom: 20px; }
+#view-my-bookings h2 { margin-bottom: 10px; }
+#view-my-bookings .card > p.muted { margin: 0 0 22px; }
+#my-bookings-list { display: grid; gap: 12px; margin-bottom: 24px; }
+#my-bookings-list .booking-row { margin: 0; }
+#my-bookings-empty { margin: 0 0 24px; }
+@media (max-width: 640px) {
+  #view-my-bookings .card { padding: 22px 18px; }
+  #my-bookings-back { margin-bottom: 16px; }
+}
