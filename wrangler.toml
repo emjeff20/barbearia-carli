@@ -1,5 +1,12 @@
 name = "barbearia-carli"
 compatibility_date = "2026-12-29"
+main = "worker.js"
 
 [assets]
 directory = "."
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "casa-nostra-barbearia"
+database_id = "46155794-6a4f-4b28-bd7f-178c80900483"

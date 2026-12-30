@@ -1,7 +1,8 @@
 /* Casa Nostra Barbearia — agendamento + painel (MVP)
-   Persistência: banco local IndexedDB ("casa-nostra-barbearia", store "kv"),
-   com o localStorage como espelho ("barbearia-carli-v1") e cópia de segurança
-   ("barbearia-carli-v1-backup"). Site estático: sem servidor, sem API. */
+   Persistência: banco na nuvem (Cloudflare D1, /api/state), com o banco
+   local IndexedDB ("casa-nostra-barbearia", store "kv") e o localStorage
+   como cópia de segurança ("barbearia-carli-v1" e "barbearia-carli-v1-backup").
+   Sem internet, tudo funciona no navegador e sincroniza depois. */
 "use strict";
 
 const STORAGE_KEY = "barbearia-carli-v1";
@@ -53,7 +54,11 @@ function escapeHtml(s) {
 
 function defaultState() {
   return {
+    updatedAt: 0, // hora da última mudança neste aparelho (para a nuvem)
+    deletedBarbers: [], // ids de barbeiros excluídos (para não voltarem pela nuvem)
+    deletedServices: [], // ids de serviços excluídos (para não voltarem pela nuvem)
     settings: {
+      updatedAt: 0, // hora da última mudança nas configurações
       shopName: "Casa Nostra Barbearia",
       whatsapp: "", // só números, ex.: 5511999999999
       openHour: "09:00",
@@ -95,7 +100,7 @@ function seedBookings(state) {
     state.bookings.push({
       id: uid(), client: s.client, phone: s.phone, serviceId: s.serviceId,
       barberId: s.barberId, date: today, time: s.time, status: s.status,
-      createdAt: new Date().toISOString(), notes: ""
+      createdAt: new Date().toISOString(), updatedAt: Date.now(), notes: ""
     });
   });
 }
@@ -124,7 +129,13 @@ function normalizeState(s) {
   if (!Array.isArray(settings.closedWeekdays)) settings.closedWeekdays = d.settings.closedWeekdays;
   if (!Array.isArray(settings.closedDates)) settings.closedDates = [];
   if (!Array.isArray(s.accounts)) s.accounts = [];
-  return { settings: settings, bookings: Array.isArray(s.bookings) ? s.bookings : [], accounts: s.accounts };
+  if (!Array.isArray(s.deletedBarbers)) s.deletedBarbers = [];
+  if (!Array.isArray(s.deletedServices)) s.deletedServices = [];
+  return {
+    settings: settings, bookings: Array.isArray(s.bookings) ? s.bookings : [],
+    accounts: s.accounts, updatedAt: s.updatedAt || 0,
+    deletedBarbers: s.deletedBarbers, deletedServices: s.deletedServices
+  };
 }
 function parseStored(raw) {
   if (raw == null || raw === "") return { status: "empty", state: null };
@@ -229,13 +240,16 @@ function queueIdbWrite(raw) {
     .catch(function () {});
 }
 /* Grava em todos os lugares. Retorna false só quando não conseguiu salvar
-   em lugar nenhum (localStorage cheio/bloqueado E sem IndexedDB). */
+   em lugar nenhum (localStorage cheio/bloqueado E sem IndexedDB). Depois de
+   salvar local, envia para a nuvem (em segundo plano). */
 function saveState(s) {
+  s.updatedAt = Date.now();
   const raw = JSON.stringify(s);
   let localOk = true;
   try { localStorage.setItem(STORAGE_KEY, raw); } catch (e) { localOk = false; }
   try { localStorage.setItem(BACKUP_KEY, raw); } catch (e) {}
   if (db) queueIdbWrite(raw);
+  queueCloudPush(s);
   return localOk || !!db;
 }
 /* Abertura: IndexedDB primeiro; se vazio, migra do localStorage; se o
@@ -262,11 +276,153 @@ async function bootState() {
     else { picked = defaultState(); seedBookings(picked); }
     persistLocal(picked);
   }
+  // Depois do local, junta com a nuvem (ou sobe o local, se a nuvem está vazia).
+  try {
+    const synced = await syncWithCloud(picked);
+    if (JSON.stringify(synced) !== JSON.stringify(picked)) {
+      picked = synced;
+      persistLocal(picked);
+      try { if (db) await idbPutState(db, JSON.stringify(picked)); } catch (e) {}
+      queueCloudPush(picked); // sobe o estado juntado para a nuvem
+    }
+  } catch (e) {}
   state = picked;
+}
+/* ---------- banco na nuvem (Cloudflare D1) ---------- */
+/* O mesmo estado salvo no navegador também vai para a nuvem, para todos os
+   aparelhos verem os mesmos dados. O navegador continua sendo cópia de
+   segurança: sem internet, tudo funciona local e sincroniza depois. */
+const CLOUD_URL = "/api/state";
+let cloudUpdatedAt = 0; // updated_at da nuvem que vimos por último
+let cloudOk = false; // a última sincronização com a nuvem deu certo?
+let cloudPushChain = Promise.resolve();
+
+function cloudFetchAvailable() {
+  try { return typeof fetch === "function"; } catch (e) { return false; }
+}
+async function cloudGet() {
+  if (!cloudFetchAvailable()) return null;
+  let res;
+  try { res = await fetch(CLOUD_URL, { method: "GET", cache: "no-store" }); } catch (e) { return null; }
+  if (!res || !res.ok) return null;
+  try { return await res.json(); } catch (e) { return null; }
+}
+async function cloudPut(data, updatedAt, baseUpdatedAt) {
+  if (!cloudFetchAvailable()) return null;
+  let res;
+  try {
+    res = await fetch(CLOUD_URL, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data: data, updated_at: updatedAt, base_updated_at: baseUpdatedAt })
+    });
+  } catch (e) { return null; }
+  if (!res) return null;
+  if (res.status === 409) {
+    try { return { conflict: true, cloud: await res.json() }; } catch (e) { return { conflict: true, cloud: null }; }
+  }
+  if (!res.ok) return null;
+  try { return await res.json(); } catch (e) { return null; }
+}
+/* Junta duas listas pelo id (ou telefone): o que só existe de um lado entra,
+   e quando os dois lados têm o mesmo item vence a edição mais recente; em
+   empate, vence o lado local (este aparelho acabou de mudar). */
+function mergeById(localList, cloudList, keyFn) {
+  const map = {};
+  const order = [];
+  function put(item, isLocal) {
+    const key = keyFn(item);
+    const prev = map[key];
+    if (!prev) { map[key] = item; order.push(key); return; }
+    const prevT = prev.updatedAt || 0;
+    const itemT = item.updatedAt || 0;
+    if (itemT > prevT || (isLocal && itemT === prevT)) map[key] = item;
+  }
+  (cloudList || []).forEach(function (item) { put(item, false); });
+  (localList || []).forEach(function (item) { put(item, true); });
+  return order.map(function (k) { return map[k]; });
+}
+/* Junta dois estados sem perder nada: agendamentos, serviços, barbeiros e
+   contas se unem pelo id, os excluídos continuam excluídos, e os outros
+   campos das configurações seguem o lado com a edição mais recente. */
+function mergeStates(local, cloud) {
+  const l = normalizeState(local);
+  const c = normalizeState(cloud);
+  const localSettingsNewer = (l.settings.updatedAt || 0) >= (c.settings.updatedAt || 0);
+  const settings = Object.assign({}, localSettingsNewer ? l.settings : c.settings);
+  settings.barbers = mergeById(l.settings.barbers, c.settings.barbers, function (b) { return b.id; });
+  settings.services = mergeById(l.settings.services, c.settings.services, function (s) { return s.id; });
+  const deletedBarbers = Array.from(new Set([].concat(l.deletedBarbers || [], c.deletedBarbers || [])));
+  const deletedServices = Array.from(new Set([].concat(l.deletedServices || [], c.deletedServices || [])));
+  settings.barbers = settings.barbers.filter(function (b) { return deletedBarbers.indexOf(b.id) === -1; });
+  settings.services = settings.services.filter(function (s) { return deletedServices.indexOf(s.id) === -1; });
+  return {
+    settings: settings,
+    bookings: mergeById(l.bookings, c.bookings, function (b) { return b.id; }),
+    accounts: mergeById(l.accounts, c.accounts, function (a) { return (a.phone || "").replace(/\D/g, "") || a.name; }),
+    updatedAt: Math.max(l.updatedAt || 0, c.updatedAt || 0),
+    deletedBarbers: deletedBarbers,
+    deletedServices: deletedServices
+  };
+}
+/* Envia o estado para a nuvem, um por vez. Se a nuvem mudou desde a última
+   vez que vimos (outro aparelho salvou), junta os dois e tenta de novo —
+   nada se perde. Sem internet, só marca que a nuvem não foi alcançada. */
+function queueCloudPush(s) {
+  if (!cloudFetchAvailable()) return;
+  let snapshot;
+  try { snapshot = JSON.parse(JSON.stringify(s)); } catch (e) { return; }
+  cloudPushChain = cloudPushChain.then(async function () {
+    const updatedAt = snapshot.updatedAt || Date.now();
+    const res = await cloudPut(snapshot, updatedAt, cloudUpdatedAt);
+    if (!res) { cloudOk = false; updateStorageStatus(); return; }
+    if (res.conflict) {
+      const fresh = await cloudGet();
+      if (fresh && fresh.data && isValidState(fresh.data)) {
+        cloudUpdatedAt = fresh.updated_at || 0;
+        state = mergeStates(state, fresh.data);
+        saveState(state); // salva local e enfileira o envio do estado juntado
+        rerenderAfterSync();
+      }
+      return;
+    }
+    cloudUpdatedAt = res.updated_at != null ? res.updated_at : updatedAt;
+    cloudOk = true;
+    updateStorageStatus();
+  }).catch(function () {});
+}
+/* Redesenha a tela atual depois que a nuvem trouxe mudanças de outro aparelho. */
+function rerenderAfterSync() {
+  try { if ($("agenda")) renderPanel(); } catch (e) {}
+  try { if ($("settings-form")) renderSettings(); } catch (e) {}
+  try { if ($("booking-form")) refreshBookingForms(); } catch (e) {}
+}
+/* Na abertura: baixa a nuvem e junta com o estado local. Se a nuvem está
+   vazia, sobe o estado local (primeira vez: é a migração dos dados do
+   aparelho para a nuvem). Sem internet, segue só com o local. */
+async function syncWithCloud(localPicked) {
+  const cloud = await cloudGet();
+  if (!cloud) return localPicked;
+  if (!cloud.data) {
+    const res = await cloudPut(localPicked, localPicked.updatedAt || 0, 0);
+    if (res && !res.conflict) {
+      cloudUpdatedAt = res.updated_at != null ? res.updated_at : (localPicked.updatedAt || 0);
+      cloudOk = true;
+    }
+    return localPicked;
+  }
+  if (!isValidState(cloud.data)) return localPicked;
+  cloudUpdatedAt = cloud.updated_at || 0;
+  cloudOk = true;
+  return mergeStates(localPicked, cloud.data);
 }
 function updateStorageStatus() {
   const el = $("data-storage-status");
   if (!el) return;
+  if (cloudOk) {
+    el.textContent = "Banco na nuvem ativo — os mesmos dados em todos os aparelhos, com cópia de segurança neste navegador.";
+    return;
+  }
   el.textContent = db
     ? "Banco local ativo — os dados ficam salvos neste navegador, com cópia de segurança."
     : "Banco local indisponível neste navegador — os dados ficam salvos no armazenamento do navegador.";
@@ -539,7 +695,7 @@ function bindClientAuth() {
     if (password !== confirm) { err.textContent = "As senhas não são iguais. Confira e tente de novo."; err.hidden = false; return; }
     if (findAccount(phone)) { err.textContent = "Já existe uma conta com esse número. Entre com a senha."; err.hidden = false; return; }
     if (!state.accounts) state.accounts = [];
-    state.accounts.push({ name: name, phone: phone, password: password });
+    state.accounts.push({ name: name, phone: phone, password: password, updatedAt: Date.now() });
     saveState(state);
     const session = { name: name, phone: phone };
     setSession(session);
@@ -816,7 +972,7 @@ on("booking-form", "submit", function (e) {
   const booking = {
     id: uid(), client: name, phone: $("bk-phone").value.trim(),
     serviceId: serviceId, barberId: barberId, date: dateStr, time: selectedSlot,
-    status: "pendente", createdAt: new Date().toISOString(), notes: ""
+    status: "pendente", createdAt: new Date().toISOString(), updatedAt: Date.now(), notes: ""
   };
   state.bookings.push(booking);
   saveState(state);
@@ -889,6 +1045,7 @@ function setStatus(id, status) {
   const b = state.bookings.find(function (x) { return x.id === id; });
   if (!b) return;
   b.status = status;
+  b.updatedAt = Date.now();
   saveState(state);
   renderPanel();
 }
@@ -930,6 +1087,7 @@ function toggleReschedule(rowEl, b) {
       return;
     }
     b.date = newDate; b.time = newTime;
+    b.updatedAt = Date.now();
     saveState(state);
     renderPanel();
   });
@@ -1115,7 +1273,7 @@ function initPanel() {
     state.bookings.push({
       id: uid(), client: name, phone: $("mn-phone").value.trim(),
       serviceId: svc.id, barberId: $("mn-barber").value, date: dateStr, time: time,
-      status: "confirmado", createdAt: new Date().toISOString(), notes: ""
+      status: "confirmado", createdAt: new Date().toISOString(), updatedAt: Date.now(), notes: ""
     });
     saveState(state);
     err.hidden = true;
@@ -1219,6 +1377,7 @@ function handleBarberPhotoFile(barberId, file) {
       }
       collectBarberEdits();
       b.photo = photoUrl;
+      b.updatedAt = Date.now();
       if (!saveState(state)) {
         delete b.photo;
         showSettingsError("Não consegui salvar a foto (espaço cheio). Tente uma foto menor.");
@@ -1287,6 +1446,7 @@ function renderSettings() {
       if (!b) return;
       collectBarberEdits();
       delete b.photo;
+      b.updatedAt = Date.now();
       saveState(state);
       renderSettings(); refreshBookingForms();
     });
@@ -1298,6 +1458,7 @@ function renderSettings() {
         if (!confirm("Este barbeiro tem agendamentos. Excluir mesmo assim? Os agendamentos antigos continuam no histórico.")) return;
       }
       state.settings.barbers = state.settings.barbers.filter(function (b) { return b.id !== id; });
+      if (state.deletedBarbers.indexOf(id) === -1) state.deletedBarbers.push(id);
       saveState(state);
       renderSettings(); refreshBookingForms();
     });
@@ -1321,6 +1482,7 @@ function renderSettings() {
         if (!confirm("Este serviço tem agendamentos. Excluir mesmo assim?")) return;
       }
       state.settings.services = state.settings.services.filter(function (x) { return x.id !== id; });
+      if (state.deletedServices.indexOf(id) === -1) state.deletedServices.push(id);
       saveState(state);
       renderSettings(); refreshBookingForms();
     });
@@ -1351,7 +1513,7 @@ function refreshBookingForms() {
 on("st-barber-add", "click", function () {
   const name = $("st-barber-new").value.trim();
   if (name.length < 2) return;
-  state.settings.barbers.push({ id: uid(), name: name, active: true });
+  state.settings.barbers.push({ id: uid(), name: name, active: true, updatedAt: Date.now() });
   $("st-barber-new").value = "";
   saveState(state);
   renderSettings(); refreshBookingForms();
@@ -1361,7 +1523,7 @@ on("st-service-add", "click", function () {
   const price = Number($("st-service-new-price").value);
   const duration = Number($("st-service-new-duration").value) || 30;
   if (name.length < 2 || !(price >= 0)) return;
-  state.settings.services.push({ id: uid(), name: name, price: price, duration: duration });
+  state.settings.services.push({ id: uid(), name: name, price: price, duration: duration, updatedAt: Date.now() });
   $("st-service-new-name").value = "";
   $("st-service-new-price").value = "";
   $("st-service-new-duration").value = "";
@@ -1415,6 +1577,11 @@ on("settings-form", "submit", function (e) {
   state.settings.goalValue = goal >= 0 ? goal : 300;
   state.settings.closedWeekdays = Array.from(document.querySelectorAll("#st-closed-weekdays input:checked")).map(function (i) { return Number(i.value); });
   state.settings.closedDates = $("st-closed-dates").value.split("\n").map(function (x) { return x.trim(); }).filter(function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x); });
+  // marca a hora desta mudança, para a nuvem saber qual edição é a mais recente
+  const nowSettings = Date.now();
+  state.settings.updatedAt = nowSettings;
+  state.settings.barbers.forEach(function (b) { b.updatedAt = nowSettings; });
+  state.settings.services.forEach(function (s) { s.updatedAt = nowSettings; });
   saveState(state);
   err.hidden = true;
   $("st-saved").hidden = false;
