@@ -1182,6 +1182,7 @@ function renderSettings() {
   $("st-slot").value = s.slotMinutes;
   $("st-goal-enabled").checked = !!s.goalEnabled;
   $("st-goal-value").value = s.goalValue >= 0 ? s.goalValue : 300;
+  $("st-goal-value").disabled = !s.goalEnabled; // sem a meta ligada, o valor fica apagado
   $("st-closed-dates").value = (s.closedDates || []).join("\n");
   const wd = $("st-closed-weekdays");
   wd.innerHTML = "";
@@ -1344,6 +1345,10 @@ on("settings-form", "submit", function (e) {
   $("st-saved").hidden = false;
   setTimeout(function () { $("st-saved").hidden = true; }, 3000);
   refreshBookingForms();
+});
+// liga/desliga o campo do valor da meta junto com o interruptor
+on("st-goal-enabled", "change", function () {
+  $("st-goal-value").disabled = !$("st-goal-enabled").checked;
 });
 on("data-export", "click", function () {
   const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
