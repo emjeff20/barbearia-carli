@@ -999,20 +999,22 @@ function renderPanel() {
     for (let i = 0; i < 7; i++) {
       const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
       const iso = isoOf(d);
-      const n = state.bookings.filter(function (b) {
+      const dayBookings = state.bookings.filter(function (b) {
         return b.date === iso && b.status !== "cancelado" && b.status !== "falta";
-      }).length;
-      days.push({ iso: iso, label: labels[i], count: n });
-      if (n > max) max = n;
+      });
+      const value = dayBookings.reduce(function (sum, b) { const svc = serviceById(b.serviceId); return sum + (svc ? svc.price : 0); }, 0);
+      days.push({ iso: iso, label: labels[i], count: dayBookings.length, value: value });
+      if (dayBookings.length > max) max = dayBookings.length;
     }
     weekEl.innerHTML = "";
     days.forEach(function (day) {
       const col = document.createElement("div");
       col.className = "week-col" + (day.iso === todayStr() ? " week-today" : "");
       const h = max > 0 ? Math.max(8, Math.round(day.count / max * 72)) : 8;
+      const val = day.count > 0 ? '<span class="week-value">' + fmtBRL(day.value).replace(",00", "") + '</span>' : "";
       col.innerHTML = '<span class="week-count">' + day.count + '</span>' +
         '<div class="week-bar" style="height:' + h + 'px"></div>' +
-        '<span class="week-day">' + day.label + '</span>';
+        '<span class="week-day">' + day.label + '</span>' + val;
       weekEl.appendChild(col);
     });
   }
