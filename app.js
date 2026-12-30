@@ -909,6 +909,12 @@ function toggleReschedule(rowEl, b) {
 function renderPanel() {
   if (!$("agenda")) return; // só na página do painel
   const dateStr = $("panel-date").value || todayStr();
+  const homeDate = $("home-date");
+  if (homeDate) {
+    const d = new Date();
+    const s = d.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    homeDate.textContent = s.charAt(0).toUpperCase() + s.slice(1);
+  }
   const query = $("panel-search").value.trim().toLowerCase();
   const dayBookings = state.bookings
     .filter(function (b) { return b.date === dateStr; })
@@ -930,12 +936,26 @@ function renderPanel() {
   }, 0);
   $("stat-count").textContent = String(active.length);
   $("stat-total").textContent = fmtBRL(total);
+  const done = dayBookings.filter(function (b) { return b.status === "concluido"; });
+  const doneTotal = done.reduce(function (sum, b) { const svc = serviceById(b.serviceId); return sum + (svc ? svc.price : 0); }, 0);
+  $("stat-count-sub").textContent = done.length > 0
+    ? done.length + (done.length === 1 ? " concluído" : " concluídos")
+    : "Nenhum concluído ainda";
+  $("stat-total-sub").textContent = done.length > 0 ? fmtBRL(doneTotal) + " já recebido" : "Nada recebido ainda";
   const now = new Date();
   const next = state.bookings
     .filter(function (b) { return b.date === dateStr && (b.status === "pendente" || b.status === "confirmado"); })
     .filter(function (b) { return b.time >= minToTime(now.getHours() * 60 + now.getMinutes()) || b.date !== todayStr(); })
     .sort(function (a, b2) { return a.time.localeCompare(b2.time); })[0];
-  $("stat-next").textContent = next ? next.time + " · " + next.client : "—";
+  if (next) {
+    const svc = serviceById(next.serviceId);
+    const barb = barberById(next.barberId);
+    $("stat-next").textContent = next.client;
+    $("stat-next-sub").textContent = next.time + (svc ? " · " + svc.name : "") + (barb ? " com " + barb.name : "");
+  } else {
+    $("stat-next").textContent = "Livre";
+    $("stat-next-sub").textContent = "Nenhum atendimento marcado";
+  }
 
   const homeNext = $("home-next");
   if (homeNext) {

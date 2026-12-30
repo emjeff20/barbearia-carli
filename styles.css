@@ -496,15 +496,25 @@ input[type="date"], input[type="time"] { min-height: 48px; }
   background: linear-gradient(180deg, var(--surface-2), var(--surface));
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  padding: 18px;
+  padding: 16px;
   box-shadow: var(--shadow-sm);
-  border-top: 3px solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
-.stat--next { border-top-color: var(--gold); }
-.stat--count { border-top-color: #7aa8ff; }
-.stat--total { border-top-color: var(--green); }
-.stat span { display: block; font-family: var(--font-display); font-size: 26px; font-weight: 800; line-height: 1.2; }
+.stat-icon {
+  width: 36px; height: 36px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--gold-2);
+  background: rgba(242, 193, 78, 0.12);
+  border: 1px solid rgba(242, 193, 78, 0.25);
+  flex: none;
+}
+.stat-icon svg { width: 20px; height: 20px; }
+.stat-value { font-family: var(--font-display); font-size: 24px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stat small { color: var(--muted); font-size: 13px; font-weight: 600; }
+.stat-sub { font-size: 12px; color: var(--muted); min-height: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .panel-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 
@@ -651,6 +661,11 @@ details.card summary:hover { color: var(--gold-2); }
   .carousel-arrow { width: 36px; height: 36px; font-size: 20px; }
   .barber-chips .chip { flex-basis: 118px; padding: 14px 8px 12px; }
   .barber-chips .chip-avatar { width: 96px; height: 96px; font-size: 34px; }
+
+  /* ---------- cartões do Início: mais compactos no celular ---------- */
+  .stat { padding: 12px; }
+  .stat-value { font-size: 19px; }
+  .stat-sub { font-size: 11px; }
 }
 
 /* ---------- login do cliente ---------- */
