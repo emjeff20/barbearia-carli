@@ -657,6 +657,7 @@ details.card summary:hover { color: var(--gold-2); }
 .login-card { max-width: 480px; margin: 0 auto; }
 .login-card .btn.big { width: 100%; }
 .user-area { display: flex; align-items: center; gap: 10px; }
+.user-area[hidden] { display: none; }
 .user-area span { color: var(--text); font-weight: 600; white-space: nowrap; }
 .linklike { background: none; border: 0; color: var(--gold); cursor: pointer; font: inherit; text-decoration: underline; padding: 0; }
 @media (max-width: 640px) {
