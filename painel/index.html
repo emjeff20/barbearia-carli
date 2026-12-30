@@ -23,25 +23,36 @@
     <div class="brand">
       <div class="brand-logo" role="img" aria-label="Casa Nostra Barbearia"></div>
     </div>
-    <nav class="tabs" role="tablist" aria-label="Seções do painel">
-      <button class="tab active" data-view="panel" role="tab" aria-selected="true">Painel da barbearia</button>
-      <button class="tab" data-view="settings" role="tab" aria-selected="false">Configurações</button>
-    </nav>
   </div>
 </header>
 
 <main class="wrap">
-  <section id="view-panel" class="view active">
+  <section id="view-home" class="view active">
     <div class="hero">
       <p class="eyebrow">Painel da barbearia</p>
-      <h1>Agenda de hoje</h1>
-      <p class="hero-sub">Próximo cliente, previsão do dia e histórico. Confirme, conclua, remarque ou cancele sem sair daqui.</p>
+      <h1>Início</h1>
+      <p class="hero-sub">Resumo do dia da barbearia: próximo cliente, atendimentos e previsão.</p>
     </div>
 
     <div class="stats">
       <div class="stat stat--next"><span id="stat-next">—</span><small>Próximo cliente</small></div>
       <div class="stat stat--count"><span id="stat-count">0</span><small>Atendimentos no dia</small></div>
       <div class="stat stat--total"><span id="stat-total">R$ 0,00</span><small>Previsão do dia</small></div>
+    </div>
+
+    <div class="card">
+      <h2>Próximos atendimentos</h2>
+      <div id="home-next" class="agenda"></div>
+      <p id="home-next-empty" class="muted" hidden>Nenhum atendimento marcado para hoje.</p>
+      <button type="button" id="home-to-agenda" class="btn primary">Ver agenda completa</button>
+    </div>
+  </section>
+
+  <section id="view-agenda" class="view">
+    <div class="hero">
+      <p class="eyebrow">Painel da barbearia</p>
+      <h1>Agenda</h1>
+      <p class="hero-sub">Veja os horários do dia, busque um cliente e crie agendamentos. Confirme, conclua, remarque ou cancele sem sair daqui.</p>
     </div>
 
     <div class="card panel-controls">

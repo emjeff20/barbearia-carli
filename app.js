@@ -347,23 +347,14 @@ function slotList(dateStr, serviceId, barberId, ignoreId) {
   return out;
 }
 
-/* ---------- tabs ---------- */
-document.querySelectorAll(".tab").forEach(function (btn) {
-  btn.addEventListener("click", function () {
-    document.querySelectorAll(".tab").forEach(function (b) {
-      b.classList.remove("active");
-      b.setAttribute("aria-selected", "false");
-    });
-    btn.classList.add("active");
-    btn.setAttribute("aria-selected", "true");
-    document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });
-    $("view-" + btn.dataset.view).classList.add("active");
-    if (btn.dataset.view === "panel") renderPanel();
-    if (btn.dataset.view === "settings") renderSettings();
-  });
-});
-function showView(name) {
-  document.querySelector('.tab[data-view="' + name + '"]').click();
+/* ---------- telas do painel (menu inferior) ---------- */
+function showPanelView(name) {
+  document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });
+  const view = $("view-" + name);
+  if (view) view.classList.add("active");
+  if (name === "home" || name === "agenda") renderPanel();
+  if (name === "settings") renderSettings();
+  setBottomNav(name);
 }
 
 /* ---------- menu inferior fixo (painel) ---------- */
@@ -375,27 +366,18 @@ function setBottomNav(active) {
 function bindBottomNav() {
   if (!$("nav-home")) return; // só na página do painel
   on("nav-home", "click", function () {
-    showView("panel");
-    setBottomNav("home");
+    showPanelView("home");
     try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
   });
   on("nav-agenda", "click", function () {
-    showView("panel");
-    setBottomNav("agenda");
-    const el = $("agenda");
-    if (el && typeof el.scrollIntoView === "function") {
-      try { el.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
-    }
+    showPanelView("agenda");
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
   });
   on("nav-settings", "click", function () {
-    showView("settings");
-    setBottomNav("settings");
+    showPanelView("settings");
   });
-  // as abas de cima também atualizam o menu inferior
-  document.querySelectorAll(".tab").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      setBottomNav(btn.dataset.view === "settings" ? "settings" : "home");
-    });
+  on("home-to-agenda", "click", function () {
+    showPanelView("agenda");
   });
 }
 
@@ -952,6 +934,17 @@ function renderPanel() {
     .filter(function (b) { return b.time >= minToTime(now.getHours() * 60 + now.getMinutes()) || b.date !== todayStr(); })
     .sort(function (a, b2) { return a.time.localeCompare(b2.time); })[0];
   $("stat-next").textContent = next ? next.time + " · " + next.client : "—";
+
+  const homeNext = $("home-next");
+  if (homeNext) {
+    const upcoming = state.bookings
+      .filter(function (b) { return b.date === todayStr() && (b.status === "pendente" || b.status === "confirmado"); })
+      .sort(function (a, b2) { return a.time.localeCompare(b2.time); })
+      .slice(0, 4);
+    homeNext.innerHTML = "";
+    upcoming.forEach(function (b) { homeNext.appendChild(bookingRow(b)); });
+    $("home-next-empty").hidden = upcoming.length > 0;
+  }
 
   const history = state.bookings
     .filter(function (b) { return b.status === "concluido" || b.status === "falta" || b.status === "cancelado"; })
