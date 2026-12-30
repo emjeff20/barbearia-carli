@@ -55,6 +55,7 @@ function escapeHtml(s) {
 function defaultState() {
   return {
     updatedAt: 0, // hora da última mudança neste aparelho (para a nuvem)
+    clearedAt: 0, // hora do último "apagar tudo" (para a limpeza valer na nuvem)
     deletedBarbers: [], // ids de barbeiros excluídos (para não voltarem pela nuvem)
     deletedServices: [], // ids de serviços excluídos (para não voltarem pela nuvem)
     settings: {
@@ -68,41 +69,14 @@ function defaultState() {
       closedDates: [],
       goalEnabled: false, // meta do dia: desligada até o barbeiro ligar nas configurações
       goalValue: 300, // meta de faturamento por dia (R$)
-      barbers: [
-        { id: "carli", name: "Carli", active: true, lunchStart: "", lunchEnd: "", onLeave: false },
-        { id: "diego", name: "Diego", active: true, lunchStart: "", lunchEnd: "", onLeave: false },
-        { id: "rafael", name: "Rafael", active: true, lunchStart: "", lunchEnd: "", onLeave: false }
-      ],
-      services: [
-        { id: "corte", name: "Corte", price: 40, duration: 30 },
-        { id: "barba", name: "Barba", price: 35, duration: 30 },
-        { id: "corte-barba", name: "Corte e barba", price: 70, duration: 60 },
-        { id: "sobrancelha", name: "Sobrancelha", price: 15, duration: 15 },
-        { id: "luzes", name: "Luzes", price: 100, duration: 120 },
-        { id: "hidratacao", name: "Hidratação", price: 40, duration: 30 },
-        { id: "pigmentacao", name: "Pigmentação", price: 25, duration: 20 },
-        { id: "progressiva", name: "Progressiva masculina", price: 100, duration: 90 }
-      ]
+      // Começo do zero: nenhum barbeiro e nenhum serviço pronto. O Jefferson
+      // cria tudo manualmente nas Configurações e os dados vão para a nuvem.
+      barbers: [],
+      services: []
     },
     bookings: [],
     accounts: [] // contas do cliente: { name, phone (só números), password }
   };
-}
-
-function seedBookings(state) {
-  const today = todayStr();
-  const seed = [
-    { time: "09:30", client: "Carlos Silva", phone: "(11) 98888-1111", serviceId: "corte", barberId: "carli", status: "confirmado" },
-    { time: "10:30", client: "Rafael Souza", phone: "(11) 97777-2222", serviceId: "corte-barba", barberId: "diego", status: "pendente" },
-    { time: "14:00", client: "João Pedro", phone: "(11) 96666-3333", serviceId: "barba", barberId: "carli", status: "confirmado" }
-  ];
-  seed.forEach(function (s) {
-    state.bookings.push({
-      id: uid(), client: s.client, phone: s.phone, serviceId: s.serviceId,
-      barberId: s.barberId, date: today, time: s.time, status: s.status,
-      createdAt: new Date().toISOString(), updatedAt: Date.now(), notes: ""
-    });
-  });
 }
 
 function isValidState(s) {
@@ -133,7 +107,7 @@ function normalizeState(s) {
   if (!Array.isArray(s.deletedServices)) s.deletedServices = [];
   return {
     settings: settings, bookings: Array.isArray(s.bookings) ? s.bookings : [],
-    accounts: s.accounts, updatedAt: s.updatedAt || 0,
+    accounts: s.accounts, updatedAt: s.updatedAt || 0, clearedAt: s.clearedAt || 0,
     deletedBarbers: s.deletedBarbers, deletedServices: s.deletedServices
   };
 }
@@ -158,9 +132,7 @@ function loadState() {
   if (local.status === "ok") return normalizeState(local.state);
   const backup = readBackupState();
   if (backup.status === "ok") return normalizeState(backup.state);
-  const s = defaultState();
-  seedBookings(s);
-  return s;
+  return defaultState();
 }
 
 /* ---------- banco local (IndexedDB) ---------- */
@@ -267,13 +239,13 @@ async function bootState() {
     if (fromIdb.status === "ok") picked = normalizeState(fromIdb.state);
     else if (local.status === "ok") picked = normalizeState(local.state);
     else if (backup.status === "ok") picked = normalizeState(backup.state);
-    else { picked = defaultState(); seedBookings(picked); }
+    else { picked = defaultState(); }
     persistLocal(picked);
     try { await idbPutState(db, JSON.stringify(picked)); } catch (e) {}
   } else {
     if (local.status === "ok") picked = normalizeState(local.state);
     else if (backup.status === "ok") picked = normalizeState(backup.state);
-    else { picked = defaultState(); seedBookings(picked); }
+    else { picked = defaultState(); }
     persistLocal(picked);
   }
   // Depois do local, junta com a nuvem (ou sobe o local, se a nuvem está vazia).
@@ -348,6 +320,10 @@ function mergeById(localList, cloudList, keyFn) {
 function mergeStates(local, cloud) {
   const l = normalizeState(local);
   const c = normalizeState(cloud);
+  // "Apagar tudo" (ou importar uma cópia) vale sobre dados mais antigos:
+  // se um lado foi limpo depois da última mudança do outro, fica o lado limpo.
+  if ((c.clearedAt || 0) > (l.updatedAt || 0)) return c;
+  if ((l.clearedAt || 0) > (c.updatedAt || 0)) return l;
   const localSettingsNewer = (l.settings.updatedAt || 0) >= (c.settings.updatedAt || 0);
   const settings = Object.assign({}, localSettingsNewer ? l.settings : c.settings);
   settings.barbers = mergeById(l.settings.barbers, c.settings.barbers, function (b) { return b.id; });
@@ -361,6 +337,7 @@ function mergeStates(local, cloud) {
     bookings: mergeById(l.bookings, c.bookings, function (b) { return b.id; }),
     accounts: mergeById(l.accounts, c.accounts, function (a) { return (a.phone || "").replace(/\D/g, "") || a.name; }),
     updatedAt: Math.max(l.updatedAt || 0, c.updatedAt || 0),
+    clearedAt: Math.max(l.clearedAt || 0, c.clearedAt || 0),
     deletedBarbers: deletedBarbers,
     deletedServices: deletedServices
   };
@@ -414,7 +391,13 @@ async function syncWithCloud(localPicked) {
   if (!isValidState(cloud.data)) return localPicked;
   cloudUpdatedAt = cloud.updated_at || 0;
   cloudOk = true;
-  return mergeStates(localPicked, cloud.data);
+  const merged = mergeStates(localPicked, cloud.data);
+  // Se a nuvem foi apagada (começo do zero) depois da última mudança local,
+  // a sessão deste aparelho era de uma conta que não existe mais.
+  if ((cloud.data.clearedAt || 0) > (localPicked.updatedAt || 0)) {
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+  }
+  return merged;
 }
 function updateStorageStatus() {
   const el = $("data-storage-status");
@@ -1619,6 +1602,7 @@ on("data-import", "change", function () {
     }
     if (!confirm("Importar esta cópia de segurança? Os dados atuais (agendamentos e configurações) serão substituídos.")) return;
     state = normalizeState(parsed);
+    state.clearedAt = Date.now(); // a cópia importada vira a verdade na nuvem
     saveState(state);
     renderPrices(); initBookingForm(); initPanel(); renderSettings();
     msg.textContent = "Cópia de segurança importada com sucesso!";
@@ -1632,7 +1616,7 @@ on("data-reset", "click", function () {
   try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
   try { localStorage.removeItem(BACKUP_KEY); } catch (e) {}
   state = defaultState();
-  seedBookings(state);
+  state.clearedAt = Date.now(); // a limpeza vale na nuvem e nos outros aparelhos
   // Apaga o banco primeiro e só depois grava o estado novo, na mesma fila,
   // para a limpeza não apagar o estado recém-criado.
   if (db) {
