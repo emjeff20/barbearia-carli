@@ -1011,7 +1011,7 @@ function renderPanel() {
       const col = document.createElement("div");
       col.className = "week-col" + (day.iso === todayStr() ? " week-today" : "");
       const h = max > 0 ? Math.max(8, Math.round(day.count / max * 72)) : 8;
-      const val = day.count > 0 ? '<span class="week-value">' + fmtBRL(day.value).replace(",00", "") + '</span>' : "";
+      const val = '<span class="week-value">' + fmtBRL(day.value).replace(",00", "") + '</span>';
       col.innerHTML = '<span class="week-count">' + day.count + '</span>' +
         '<div class="week-bar" style="height:' + h + 'px"></div>' +
         '<span class="week-day">' + day.label + '</span>' + val;
