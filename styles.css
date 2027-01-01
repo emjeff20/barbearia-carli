@@ -619,10 +619,13 @@ details.card summary:hover { color: var(--gold-2); }
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
   /* No celular/tablet a barra rola junto com a página: ela nunca cobre o
-     conteúdo. O resumo fica lá embaixo, depois do passo 4 (order: 1). */
+     conteúdo. O resumo fica logo depois do passo 4 e a parte "A casa" é a
+     última: o conteúdo de .booking-main vira item da grade. */
   .topbar { position: static; }
   .booking-layout { grid-template-columns: minmax(0, 1fr); }
-  .summary-card { position: static; order: 1; }
+  .booking-main { display: contents; }
+  .summary-card { position: static; order: 1; min-width: 0; }
+  .about-card { order: 2; min-width: 0; margin-top: 0; }
   .price-grid { grid-template-columns: minmax(0, 1fr); }
   .stats { grid-template-columns: 1fr 1fr; }
   .stat--total { grid-column: 1 / -1; }
