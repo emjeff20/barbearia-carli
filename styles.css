@@ -597,6 +597,21 @@ input[type="date"], input[type="time"] { min-height: 48px; }
 .editor-row input.small { flex: 0 0 110px; }
 .editor-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; white-space: nowrap; }
 .editor-row input[type="checkbox"] { width: auto; accent-color: var(--gold); }
+/* Linha de cliente (aba Clientes) */
+.client-row {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.client-row .client-who { flex: 1; min-width: 160px; }
+.client-row .client-who strong { display: block; }
+.client-row .client-who small { color: var(--muted); }
+.client-row .client-temp { flex-basis: 100%; font-size: 14px; }
+.client-row .client-temp strong { color: var(--gold-2); font-size: 18px; letter-spacing: 0.08em; }
+.client-row input.client-temp-input { flex: 1; min-width: 120px; }
 /* Foto do barbeiro (Configurações) */
 .barber-photo-thumb {
   width: 42px; height: 42px; flex: none;

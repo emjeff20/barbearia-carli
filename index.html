@@ -46,6 +46,7 @@
         </label>
         <p id="lg-error" class="error" role="alert" hidden></p>
         <button type="submit" class="btn primary big">Entrar</button>
+        <p class="muted center"><button type="button" id="show-recover" class="linklike">Esqueci minha senha</button></p>
         <p class="muted center">Ainda não tem conta? <button type="button" id="show-register" class="linklike">Criar conta</button></p>
       </form>
 
@@ -69,6 +70,18 @@
         <p id="rg-error" class="error" role="alert" hidden></p>
         <button type="submit" class="btn primary big">Criar conta</button>
         <p class="muted center">Já tem conta? <button type="button" id="show-login" class="linklike">Entrar</button></p>
+      </form>
+
+      <form id="recover-form" novalidate hidden>
+        <label class="field">
+          <span>Seu número de celular</span>
+          <input type="tel" id="rc-phone" placeholder="(11) 99999-9999" required autocomplete="tel">
+        </label>
+        <p id="rc-error" class="error" role="alert" hidden></p>
+        <button type="submit" class="btn primary big">Pedir nova senha</button>
+        <p id="rc-ok" class="ok" hidden>Mensagem pronta! Toque no botão abaixo para chamar a barbearia no WhatsApp. A barbearia vai te mandar uma senha temporária.</p>
+        <a id="rc-whatsapp" class="btn whatsapp" href="#" target="_blank" rel="noopener" hidden>Chamar a barbearia no WhatsApp</a>
+        <p class="muted center">Lembrou a senha? <button type="button" id="show-login-2" class="linklike">Entrar</button></p>
       </form>
     </div>
   </section>
@@ -218,6 +231,25 @@
       <div id="my-bookings-list"></div>
       <p id="my-bookings-empty" class="muted" hidden>Você ainda não tem agendamentos.</p>
       <button type="button" id="back-to-booking" class="btn primary">Agendar um horário</button>
+      <button type="button" id="change-password-btn" class="btn ghost">Trocar senha</button>
+      <form id="change-password-form" class="form" novalidate hidden>
+        <p id="cp-note" class="muted" hidden></p>
+        <label class="field">
+          <span>Senha atual</span>
+          <input type="password" id="cp-current" required autocomplete="current-password">
+        </label>
+        <label class="field">
+          <span>Nova senha</span>
+          <input type="password" id="cp-new" required autocomplete="new-password">
+        </label>
+        <label class="field">
+          <span>Confirmar nova senha</span>
+          <input type="password" id="cp-confirm" required autocomplete="new-password">
+        </label>
+        <p id="cp-error" class="error" role="alert" hidden></p>
+        <p id="cp-ok" class="ok" hidden>Senha trocada!</p>
+        <button type="submit" class="btn primary">Trocar senha</button>
+      </form>
     </div>
   </section>
 

@@ -523,6 +523,7 @@ function showPanelView(name) {
   if (view) view.classList.add("active");
   if (name === "home" || name === "agenda") renderPanel();
   if (name === "settings") renderSettings();
+  if (name === "clients") renderClients();
   setBottomNav(name);
 }
 
@@ -540,6 +541,10 @@ function bindBottomNav() {
   });
   on("nav-agenda", "click", function () {
     showPanelView("agenda");
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+  });
+  on("nav-clients", "click", function () {
+    showPanelView("clients");
     try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
   });
   on("nav-settings", "click", function () {
@@ -572,6 +577,22 @@ function clearSession() {
   try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
 }
 function onlyDigits(v) { return String(v || "").replace(/\D/g, ""); }
+function fmtPhone(digits) {
+  const d = onlyDigits(digits);
+  if (d.length === 11) return "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7);
+  if (d.length === 10) return "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6);
+  return d;
+}
+/* Número para o link wa.me: sempre com o código do país (55). */
+function waNumber(digits) {
+  const d = onlyDigits(digits);
+  if (!d) return "";
+  return d.indexOf("55") === 0 ? d : "55" + d;
+}
+/* Senha temporária de 6 números para a redefinição feita pela barbearia. */
+function genTempPassword() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
 function findAccount(login) {
   const digits = onlyDigits(login);
   return (state.accounts || []).find(function (a) { return a.phone === digits; });
@@ -587,6 +608,14 @@ function showLoginView() {
 function showBookingView(session) {
   const bookingView = $("view-booking");
   if (!bookingView) return;
+  /* Senha redefinida pela barbearia: o cliente precisa criar uma senha nova
+     antes de agendar. */
+  const acc = session && session.phone ? findAccount(session.phone) : null;
+  if (acc && acc.mustChangePassword) {
+    showMyBookingsView();
+    openChangePassword("Sua senha foi redefinida pela barbearia. Crie uma senha nova para continuar.");
+    return;
+  }
   document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });
   bookingView.classList.add("active");
   const area = $("user-area");
@@ -637,6 +666,18 @@ function showMyBookingsView() {
   view.classList.add("active");
   renderMyBookings();
 }
+function openChangePassword(note) {
+  const form = $("change-password-form");
+  if (!form) return;
+  form.hidden = false;
+  const noteEl = $("cp-note");
+  if (noteEl) {
+    if (note) { noteEl.textContent = note; noteEl.hidden = false; }
+    else noteEl.hidden = true;
+  }
+  $("cp-error").hidden = true;
+  $("cp-ok").hidden = true;
+}
 function tryLogin(login, password) {
   const clean = String(login || "").trim();
   if (clean.toLowerCase() === DEMO_ACCOUNT.login && password === DEMO_ACCOUNT.password) {
@@ -656,12 +697,71 @@ function bindClientAuth() {
   on("show-register", "click", function () {
     $("login-form").hidden = true;
     $("register-form").hidden = false;
+    $("recover-form").hidden = true;
     $("rg-error").hidden = true;
   });
   on("show-login", "click", function () {
     $("register-form").hidden = true;
+    $("recover-form").hidden = true;
     $("login-form").hidden = false;
     $("lg-error").hidden = true;
+  });
+  on("show-recover", "click", function () {
+    $("login-form").hidden = true;
+    $("register-form").hidden = true;
+    $("recover-form").hidden = false;
+    $("rc-error").hidden = true;
+    $("rc-ok").hidden = true;
+    $("rc-whatsapp").hidden = true;
+  });
+  on("show-login-2", "click", function () {
+    $("recover-form").hidden = true;
+    $("login-form").hidden = false;
+    $("lg-error").hidden = true;
+  });
+  on("recover-form", "submit", function (e) {
+    e.preventDefault();
+    const err = $("rc-error");
+    const phone = onlyDigits($("rc-phone").value);
+    if (phone.length < 10) { err.textContent = "Informe o número de celular com DDD."; err.hidden = false; return; }
+    const acc = findAccount(phone);
+    if (!acc) { err.textContent = "Não encontramos uma conta com esse número. Confira o número ou crie uma conta."; err.hidden = false; return; }
+    const shop = (state.settings.whatsapp || "").replace(/\D/g, "");
+    if (!shop) { err.textContent = "A barbearia ainda não configurou o WhatsApp. Fale direto com a barbearia."; err.hidden = false; return; }
+    err.hidden = true;
+    const text = "Olá! Esqueci minha senha do agendamento na Casa Nostra Barbearia. Meu número é " + fmtPhone(phone) + ". Pode redefinir minha senha?";
+    $("rc-whatsapp").href = "https://wa.me/" + shop + "?text=" + encodeURIComponent(text);
+    $("rc-whatsapp").hidden = false;
+    $("rc-ok").hidden = false;
+  });
+  on("change-password-btn", "click", function () {
+    const form = $("change-password-form");
+    if (!form) return;
+    form.hidden = !form.hidden;
+    if (!form.hidden) { $("cp-error").hidden = true; $("cp-ok").hidden = true; }
+  });
+  on("change-password-form", "submit", function (e) {
+    e.preventDefault();
+    const err = $("cp-error");
+    const session = getSession();
+    const acc = session && session.phone ? findAccount(session.phone) : null;
+    if (!acc) { err.textContent = "Não dá para trocar a senha da conta de teste."; err.hidden = false; return; }
+    const current = $("cp-current").value;
+    const next = $("cp-new").value;
+    const confirm = $("cp-confirm").value;
+    if (acc.password !== current) { err.textContent = "A senha atual não confere."; err.hidden = false; return; }
+    if (next.length < 4) { err.textContent = "A senha nova precisa ter pelo menos 4 caracteres."; err.hidden = false; return; }
+    if (next !== confirm) { err.textContent = "As senhas novas não são iguais. Confira e tente de novo."; err.hidden = false; return; }
+    acc.password = next;
+    delete acc.mustChangePassword;
+    acc.updatedAt = Date.now();
+    saveState(state);
+    err.hidden = true;
+    $("cp-ok").hidden = false;
+    $("cp-note").hidden = true;
+    $("cp-current").value = "";
+    $("cp-new").value = "";
+    $("cp-confirm").value = "";
   });
   on("login-form", "submit", function (e) {
     e.preventDefault();
@@ -706,6 +806,7 @@ function bindClientAuth() {
     }
     $("login-form").hidden = false;
     $("register-form").hidden = true;
+    $("recover-form").hidden = true;
     showLoginView();
   });
   const session = getSession();
@@ -1478,6 +1579,67 @@ function renderSettings() {
     });
   });
 }
+/* ---------- clientes (painel) ---------- */
+let clientReset = null; // { phone, temp, saved }
+function renderClients() {
+  const list = $("clients-list");
+  if (!list) return; // só na página do painel
+  const accounts = (state.accounts || []).slice().sort(function (a, b) {
+    return String(a.name || "").localeCompare(String(b.name || ""));
+  });
+  $("clients-empty").hidden = accounts.length > 0;
+  list.innerHTML = "";
+  accounts.forEach(function (acc) {
+    const row = document.createElement("div");
+    row.className = "client-row";
+    const who = '<div class="client-who"><strong>' + escapeHtml(acc.name || "") + '</strong>' +
+      '<small>' + escapeHtml(fmtPhone(acc.phone)) + '</small></div>';
+    if (clientReset && clientReset.phone === acc.phone && !clientReset.saved) {
+      row.innerHTML = who +
+        '<input type="text" class="client-temp-input" value="' + escapeHtml(clientReset.temp) + '" data-client-temp="' + escapeHtml(acc.phone) + '" aria-label="Senha temporária de ' + escapeHtml(acc.name || "") + '" inputmode="numeric">' +
+        '<button type="button" class="btn small primary" data-client-save="' + escapeHtml(acc.phone) + '">Salvar</button>' +
+        '<button type="button" class="btn small ghost" data-client-cancel>Cancelar</button>';
+    } else if (clientReset && clientReset.phone === acc.phone && clientReset.saved) {
+      const text = "Olá, " + acc.name + "! Sua senha temporária da Casa Nostra Barbearia é " + clientReset.temp + ". Entre com ela no agendamento e crie uma senha nova.";
+      row.innerHTML = who +
+        '<p class="client-temp">Senha temporária: <strong>' + escapeHtml(clientReset.temp) + '</strong></p>' +
+        '<a class="btn small whatsapp" href="https://wa.me/' + waNumber(acc.phone) + '?text=' + encodeURIComponent(text) + '" target="_blank" rel="noopener">Enviar pelo WhatsApp</a>' +
+        '<button type="button" class="btn small ghost" data-client-cancel>Fechar</button>';
+    } else {
+      row.innerHTML = who +
+        '<button type="button" class="btn small ghost" data-client-reset="' + escapeHtml(acc.phone) + '">Redefinir senha</button>';
+    }
+    list.appendChild(row);
+  });
+  list.querySelectorAll("[data-client-reset]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      clientReset = { phone: btn.dataset.clientReset, temp: genTempPassword(), saved: false };
+      renderClients();
+    });
+  });
+  list.querySelectorAll("[data-client-cancel]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      clientReset = null;
+      renderClients();
+    });
+  });
+  list.querySelectorAll("[data-client-save]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const phone = btn.dataset.clientSave;
+      const input = list.querySelector('[data-client-temp="' + phone + '"]');
+      const temp = input ? input.value.trim() : "";
+      if (temp.length < 4) { if (input) input.focus(); return; }
+      const acc = (state.accounts || []).find(function (a) { return a.phone === phone; });
+      if (!acc) return;
+      acc.password = temp;
+      acc.mustChangePassword = true;
+      acc.updatedAt = Date.now();
+      saveState(state);
+      clientReset = { phone: phone, temp: temp, saved: true };
+      renderClients();
+    });
+  });
+}
 /* Redesenha os formulários depois de uma mudança nas configurações.
    Toca só nos elementos da página atual (cliente ou painel). */
 function refreshBookingForms() {
@@ -1611,7 +1773,7 @@ on("data-import", "change", function () {
     state = normalizeState(parsed);
     state.clearedAt = Date.now(); // a cópia importada vira a verdade na nuvem
     saveState(state);
-    renderPrices(); initBookingForm(); initPanel(); renderSettings();
+    renderPrices(); initBookingForm(); initPanel(); renderSettings(); renderClients();
     msg.textContent = "Cópia de segurança importada com sucesso!";
     msg.hidden = false;
   };
@@ -1632,7 +1794,7 @@ on("data-reset", "click", function () {
       .catch(function () {});
   }
   saveState(state);
-  renderPrices(); initBookingForm(); initPanel(); renderSettings();
+  renderPrices(); initBookingForm(); initPanel(); renderSettings(); renderClients();
 });
 
 /* ---------- init ---------- */
@@ -1643,6 +1805,7 @@ function initUI() {
   initBookingForm();
   initPanel();
   renderSettings();
+  renderClients();
   updateStorageStatus();
   bindClientAuth();
   bindBottomNav();
