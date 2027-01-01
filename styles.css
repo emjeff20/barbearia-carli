@@ -619,11 +619,10 @@ details.card summary:hover { color: var(--gold-2); }
 /* ---------- responsive ---------- */
 @media (max-width: 900px) {
   /* No celular/tablet a barra rola junto com a página: ela nunca cobre o
-     conteúdo (o resumo ficava com a primeira linha escondida atrás das abas).
-     A ordem dos elementos não muda: o resumo continua no topo (order: -1). */
+     conteúdo. O resumo fica lá embaixo, depois do passo 4 (order: 1). */
   .topbar { position: static; }
   .booking-layout { grid-template-columns: minmax(0, 1fr); }
-  .summary-card { position: static; order: -1; }
+  .summary-card { position: static; order: 1; }
   .price-grid { grid-template-columns: minmax(0, 1fr); }
   .stats { grid-template-columns: 1fr 1fr; }
   .stat--total { grid-column: 1 / -1; }
