@@ -58,6 +58,7 @@ function defaultState() {
     clearedAt: 0, // hora do último "apagar tudo" (para a limpeza valer na nuvem)
     deletedBarbers: [], // ids de barbeiros excluídos (para não voltarem pela nuvem)
     deletedServices: [], // ids de serviços excluídos (para não voltarem pela nuvem)
+    deletedBookings: [], // ids de agendamentos excluídos (para não voltarem pela nuvem)
     settings: {
       updatedAt: 0, // hora da última mudança nas configurações
       shopName: "Casa Nostra Barbearia",
@@ -105,10 +106,12 @@ function normalizeState(s) {
   if (!Array.isArray(s.accounts)) s.accounts = [];
   if (!Array.isArray(s.deletedBarbers)) s.deletedBarbers = [];
   if (!Array.isArray(s.deletedServices)) s.deletedServices = [];
+  if (!Array.isArray(s.deletedBookings)) s.deletedBookings = [];
   return {
     settings: settings, bookings: Array.isArray(s.bookings) ? s.bookings : [],
     accounts: s.accounts, updatedAt: s.updatedAt || 0, clearedAt: s.clearedAt || 0,
-    deletedBarbers: s.deletedBarbers, deletedServices: s.deletedServices
+    deletedBarbers: s.deletedBarbers, deletedServices: s.deletedServices,
+    deletedBookings: s.deletedBookings
   };
 }
 function parseStored(raw) {
@@ -330,16 +333,20 @@ function mergeStates(local, cloud) {
   settings.services = mergeById(l.settings.services, c.settings.services, function (s) { return s.id; });
   const deletedBarbers = Array.from(new Set([].concat(l.deletedBarbers || [], c.deletedBarbers || [])));
   const deletedServices = Array.from(new Set([].concat(l.deletedServices || [], c.deletedServices || [])));
+  const deletedBookings = Array.from(new Set([].concat(l.deletedBookings || [], c.deletedBookings || [])));
   settings.barbers = settings.barbers.filter(function (b) { return deletedBarbers.indexOf(b.id) === -1; });
   settings.services = settings.services.filter(function (s) { return deletedServices.indexOf(s.id) === -1; });
+  const bookings = mergeById(l.bookings, c.bookings, function (b) { return b.id; })
+    .filter(function (b) { return deletedBookings.indexOf(b.id) === -1; });
   return {
     settings: settings,
-    bookings: mergeById(l.bookings, c.bookings, function (b) { return b.id; }),
+    bookings: bookings,
     accounts: mergeById(l.accounts, c.accounts, function (a) { return (a.phone || "").replace(/\D/g, "") || a.name; }),
     updatedAt: Math.max(l.updatedAt || 0, c.updatedAt || 0),
     clearedAt: Math.max(l.clearedAt || 0, c.clearedAt || 0),
     deletedBarbers: deletedBarbers,
-    deletedServices: deletedServices
+    deletedServices: deletedServices,
+    deletedBookings: deletedBookings
   };
 }
 /* Envia o estado para a nuvem, um por vez. Se a nuvem mudou desde a última
