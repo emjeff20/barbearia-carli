@@ -59,6 +59,7 @@ function defaultState() {
     deletedBarbers: [], // ids de barbeiros excluídos (para não voltarem pela nuvem)
     deletedServices: [], // ids de serviços excluídos (para não voltarem pela nuvem)
     deletedBookings: [], // ids de agendamentos excluídos (para não voltarem pela nuvem)
+    deletedAccounts: [], // chaves de contas excluídas (para não voltarem pela nuvem)
     settings: {
       updatedAt: 0, // hora da última mudança nas configurações
       shopName: "Casa Nostra Barbearia",
@@ -107,11 +108,12 @@ function normalizeState(s) {
   if (!Array.isArray(s.deletedBarbers)) s.deletedBarbers = [];
   if (!Array.isArray(s.deletedServices)) s.deletedServices = [];
   if (!Array.isArray(s.deletedBookings)) s.deletedBookings = [];
+  if (!Array.isArray(s.deletedAccounts)) s.deletedAccounts = [];
   return {
     settings: settings, bookings: Array.isArray(s.bookings) ? s.bookings : [],
     accounts: s.accounts, updatedAt: s.updatedAt || 0, clearedAt: s.clearedAt || 0,
     deletedBarbers: s.deletedBarbers, deletedServices: s.deletedServices,
-    deletedBookings: s.deletedBookings
+    deletedBookings: s.deletedBookings, deletedAccounts: s.deletedAccounts
   };
 }
 function parseStored(raw) {
@@ -317,6 +319,9 @@ function mergeById(localList, cloudList, keyFn) {
   (localList || []).forEach(function (item) { put(item, true); });
   return order.map(function (k) { return map[k]; });
 }
+/* Chave de uma conta: o telefone só com números (ou o nome, quando não há
+   telefone). É a mesma chave usada para juntar contas na sincronização. */
+function accountKey(a) { return (a.phone || "").replace(/\D/g, "") || a.name; }
 /* Junta dois estados sem perder nada: agendamentos, serviços, barbeiros e
    contas se unem pelo id, os excluídos continuam excluídos, e os outros
    campos das configurações seguem o lado com a edição mais recente. */
@@ -334,19 +339,23 @@ function mergeStates(local, cloud) {
   const deletedBarbers = Array.from(new Set([].concat(l.deletedBarbers || [], c.deletedBarbers || [])));
   const deletedServices = Array.from(new Set([].concat(l.deletedServices || [], c.deletedServices || [])));
   const deletedBookings = Array.from(new Set([].concat(l.deletedBookings || [], c.deletedBookings || [])));
+  const deletedAccounts = Array.from(new Set([].concat(l.deletedAccounts || [], c.deletedAccounts || [])));
   settings.barbers = settings.barbers.filter(function (b) { return deletedBarbers.indexOf(b.id) === -1; });
   settings.services = settings.services.filter(function (s) { return deletedServices.indexOf(s.id) === -1; });
   const bookings = mergeById(l.bookings, c.bookings, function (b) { return b.id; })
     .filter(function (b) { return deletedBookings.indexOf(b.id) === -1; });
+  const accounts = mergeById(l.accounts, c.accounts, accountKey)
+    .filter(function (a) { return deletedAccounts.indexOf(accountKey(a)) === -1; });
   return {
     settings: settings,
     bookings: bookings,
-    accounts: mergeById(l.accounts, c.accounts, function (a) { return (a.phone || "").replace(/\D/g, "") || a.name; }),
+    accounts: accounts,
     updatedAt: Math.max(l.updatedAt || 0, c.updatedAt || 0),
     clearedAt: Math.max(l.clearedAt || 0, c.clearedAt || 0),
     deletedBarbers: deletedBarbers,
     deletedServices: deletedServices,
-    deletedBookings: deletedBookings
+    deletedBookings: deletedBookings,
+    deletedAccounts: deletedAccounts
   };
 }
 /* Envia o estado para a nuvem, um por vez. Se a nuvem mudou desde a última
@@ -624,6 +633,13 @@ function showBookingView(session) {
   /* Senha redefinida pela barbearia: o cliente precisa criar uma senha nova
      antes de agendar. */
   const acc = session && session.phone ? findAccount(session.phone) : null;
+  /* Conta apagada pela barbearia (em outro aparelho, por exemplo): a sessão
+     não vale mais, volta para o login. */
+  if (session && session.phone && !acc) {
+    clearSession();
+    showLoginView();
+    return;
+  }
   if (acc && acc.mustChangePassword) {
     showMyBookingsView();
     openChangePassword("Sua senha foi redefinida pela barbearia. Crie uma senha nova para continuar.");
@@ -1603,6 +1619,22 @@ function renderSettings() {
     });
   });
 }
+/* Apaga a conta de um cliente e os agendamentos dele. A chave da conta vai
+   para deletedAccounts e os agendamentos para deletedBookings, para a
+   exclusão valer em todos os aparelhos e não voltar pela nuvem. */
+function deleteClientAccount(phone) {
+  const digits = onlyDigits(phone);
+  if (!digits) return 0;
+  const mine = (state.bookings || []).filter(function (b) { return onlyDigits(b.phone || "") === digits; });
+  mine.forEach(function (b) {
+    if (state.deletedBookings.indexOf(b.id) === -1) state.deletedBookings.push(b.id);
+  });
+  state.bookings = (state.bookings || []).filter(function (b) { return onlyDigits(b.phone || "") !== digits; });
+  state.accounts = (state.accounts || []).filter(function (a) { return onlyDigits(a.phone || "") !== digits; });
+  if (state.deletedAccounts.indexOf(digits) === -1) state.deletedAccounts.push(digits);
+  saveState(state);
+  return mine.length;
+}
 /* ---------- clientes (painel) ---------- */
 let clientReset = null; // { phone, temp, saved }
 function renderClients() {
@@ -1631,7 +1663,8 @@ function renderClients() {
         '<button type="button" class="btn small ghost" data-client-cancel>Fechar</button>';
     } else {
       row.innerHTML = who +
-        '<button type="button" class="btn small ghost" data-client-reset="' + escapeHtml(acc.phone) + '">Redefinir senha</button>';
+        '<button type="button" class="btn small ghost" data-client-reset="' + escapeHtml(acc.phone) + '">Redefinir senha</button>' +
+        '<button type="button" class="btn small danger" data-client-del="' + escapeHtml(acc.phone) + '">Apagar</button>';
     }
     list.appendChild(row);
   });
@@ -1660,6 +1693,22 @@ function renderClients() {
       acc.updatedAt = Date.now();
       saveState(state);
       clientReset = { phone: phone, temp: temp, saved: true };
+      renderClients();
+    });
+  });
+  list.querySelectorAll("[data-client-del]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const phone = btn.dataset.clientDel;
+      const acc = (state.accounts || []).find(function (a) { return a.phone === phone; });
+      if (!acc) return;
+      const digits = onlyDigits(phone);
+      const count = (state.bookings || []).filter(function (b) { return digits && onlyDigits(b.phone || "") === digits; }).length;
+      const msg = count > 0
+        ? "Excluir " + acc.name + " (" + fmtPhone(phone) + ")? Os " + count + (count === 1 ? " agendamento dele" : " agendamentos dele") + " também serão apagados. Isso não pode ser desfeito."
+        : "Excluir " + acc.name + " (" + fmtPhone(phone) + ")? Isso não pode ser desfeito.";
+      if (!confirm(msg)) return;
+      deleteClientAccount(phone);
+      clientReset = null;
       renderClients();
     });
   });
