@@ -309,6 +309,28 @@ input:focus, select:focus, textarea:focus {
 }
 input[type="date"], input[type="time"] { min-height: 48px; }
 
+/* ---------- mostrar/esconder senha (olhinho) ---------- */
+.password-wrap { display: block; position: relative; }
+.password-wrap input { padding-right: 46px; }
+.password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--gold);
+  cursor: pointer;
+  border-radius: 8px;
+}
+.password-toggle:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 1px; }
+
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
 

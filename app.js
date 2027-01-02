@@ -597,9 +597,22 @@ function findAccount(login) {
   const digits = onlyDigits(login);
   return (state.accounts || []).find(function (a) { return a.phone === digits; });
 }
+/* Olhinho para mostrar/esconder a senha no login. */
+var EYE_OPEN = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+var EYE_CLOSED = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3.5 7 10 7a9.59 9.59 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
+function resetPasswordToggle() {
+  const input = $("lg-password");
+  const btn = $("lg-password-toggle");
+  if (!input || !btn) return;
+  input.type = "password";
+  btn.innerHTML = EYE_OPEN;
+  btn.setAttribute("aria-label", "Mostrar senha");
+  btn.title = "Mostrar senha";
+}
 function showLoginView() {
   const loginView = $("view-login");
   if (!loginView) return;
+  resetPasswordToggle();
   document.querySelectorAll(".view").forEach(function (v) { v.classList.remove("active"); });
   loginView.classList.add("active");
   const area = $("user-area");
@@ -762,6 +775,17 @@ function bindClientAuth() {
     $("cp-current").value = "";
     $("cp-new").value = "";
     $("cp-confirm").value = "";
+  });
+  on("lg-password-toggle", "click", function () {
+    const input = $("lg-password");
+    const btn = $("lg-password-toggle");
+    if (!input || !btn) return;
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.innerHTML = show ? EYE_CLOSED : EYE_OPEN;
+    btn.setAttribute("aria-label", show ? "Esconder senha" : "Mostrar senha");
+    btn.title = show ? "Esconder senha" : "Mostrar senha";
+    input.focus();
   });
   on("login-form", "submit", function (e) {
     e.preventDefault();
