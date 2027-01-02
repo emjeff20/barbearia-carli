@@ -1370,8 +1370,32 @@ function renderPanel() {
   });
   $("history-empty").hidden = history.length > 0;
 }
+/* ---------- tema claro/escuro (só no painel) ---------- */
+var THEME_KEY = "barbearia-carli-theme";
+var SUN_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+var MOON_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+function currentTheme() {
+  try { return localStorage.getItem(THEME_KEY) === "light" ? "light" : "dark"; } catch (e) { return "dark"; }
+}
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = theme === "light" ? "#f7f5f0" : "#0f0e0c";
+  const btn = $("theme-toggle");
+  if (btn) {
+    const light = theme === "light";
+    btn.innerHTML = light ? MOON_SVG : SUN_SVG;
+    btn.setAttribute("aria-label", light ? "Tema escuro" : "Tema claro");
+    btn.title = light ? "Tema escuro" : "Tema claro";
+  }
+}
 function initPanel() {
   if (!$("panel-date")) return; // só na página do painel
+  applyTheme(currentTheme());
+  on("theme-toggle", "click", function () {
+    applyTheme(currentTheme() === "light" ? "dark" : "light");
+  });
   $("panel-date").value = todayStr();
   $("panel-date").addEventListener("change", renderPanel);
   $("panel-search").addEventListener("input", renderPanel);
